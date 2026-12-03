@@ -40,8 +40,12 @@ export function RoleSwitchCard({ rolesOverride, currentRoleOverride }: RoleSwitc
   const targetRole: SwitchableRole = activeRole === 'CUSTOMER' ? 'PROVIDER' : 'CUSTOMER';
   const eligible = activeRole === 'PROVIDER' || canSwitchToProvider;
 
+  if (!eligible) {
+    return null;
+  }
+
   const handleSwitch = async () => {
-    if (switching || !eligible) return;
+    if (switching) return;
     setSwitching(true);
     setSwitchError(null);
 
@@ -62,7 +66,7 @@ export function RoleSwitchCard({ rolesOverride, currentRoleOverride }: RoleSwitc
   };
 
   return (
-    <div>
+    <div className={styles.wrap}>
       <div className={styles.box}>
         <span className={styles.icon} aria-hidden="true">
           <RefreshCw size={22} />
@@ -74,25 +78,21 @@ export function RoleSwitchCard({ rolesOverride, currentRoleOverride }: RoleSwitc
           </strong>
           <span className={styles.desc}>
             {activeRole === 'CUSTOMER'
-              ? eligible
-                ? 'Chuyển sang giao diện Đối tác Thợ để nhận yêu cầu cứu hộ.'
-                : 'Tài khoản của bạn hiện chỉ có vai trò Khách hàng.'
+              ? 'Chuyển sang giao diện Đối tác Thợ để nhận yêu cầu cứu hộ.'
               : 'Chuyển về giao diện Khách hàng khi bạn cần đặt cứu hộ.'}
           </span>
         </div>
 
-        {eligible && (
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={switching}
-            className={styles.actionBtn}
-            onClick={handleSwitch}
-          >
-            <span>{targetRole === 'PROVIDER' ? 'Sang chế độ Thợ' : 'Sang Khách hàng'}</span>
-            {!switching && <ArrowRight size={14} />}
-          </Button>
-        )}
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={switching}
+          rightIcon={<ArrowRight size={14} />}
+          className={styles.actionBtn}
+          onClick={handleSwitch}
+        >
+          {targetRole === 'PROVIDER' ? 'Sang chế độ Thợ' : 'Sang Khách hàng'}
+        </Button>
       </div>
 
       {switchError && (

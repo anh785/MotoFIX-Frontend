@@ -1,8 +1,12 @@
+.wrap {
+  width: 100%;
+}
+
 .box {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px 18px;
+  padding: 15px 18px;
   border: 1px solid var(--primary-border);
   border-radius: var(--radius);
   background-color: var(--primary-light);
@@ -22,7 +26,7 @@
 
 .title {
   display: block;
-  font-size: var(--text-base);
+  font-size: 14px;
   font-weight: 700;
   color: var(--text);
 }
@@ -30,12 +34,24 @@
 .desc {
   display: block;
   margin-top: 2px;
-  font-size: var(--text-xs);
+  font-size: 12.5px;
   color: var(--subtext);
 }
 
 .actionBtn {
   flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  background-color: var(--white);
+  color: var(--primary-dark);
+  border-color: var(--primary-border);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.actionBtn:hover:not(:disabled) {
+  background-color: var(--primary-light);
 }
 
 .errorBox {
@@ -52,7 +68,8 @@
 @media (max-width: 560px) {
   .box {
     flex-wrap: wrap;
-    padding: 14px;
+    padding: 13px 14px;
+    gap: 10px;
   }
 
   .actionBtn {

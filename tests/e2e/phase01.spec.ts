@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 
 const PASSWORD = 'E2ePhase1@Password!';
+const CUSTOMER_NAME = 'E2E Customer Phase1';
 const CUSTOMER_EMAIL = 'e2e.customer.phase1@motofix.test';
 const PROVIDER_EMAIL = 'e2e.provider.phase1@motofix.test';
 const ADMIN_EMAIL = 'e2e.admin.phase1@motofix.test';
@@ -103,7 +104,7 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
     await loginThroughUi(page, CUSTOMER_EMAIL);
     await expect(page).toHaveURL(/\/customer$/);
     await expect(page.locator('body')).toHaveAttribute('data-theme', 'customer');
-    await expect(page.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(page.getByText(CUSTOMER_NAME)).toBeVisible();
 
     // Track console errors once authenticated (initial guest /login bootstrap may return expected 401 for HttpOnly cookie probe)
     page.on('console', (msg) => {
@@ -143,10 +144,10 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
     // F5 reload restores session via HttpOnly refresh cookie
     await page.goto('/customer');
     await expect(page).toHaveURL(/\/customer$/);
-    await expect(page.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(page.getByText(CUSTOMER_NAME)).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/customer$/);
-    await expect(page.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(page.getByText(CUSTOMER_NAME)).toBeVisible();
     await expect(page.getByText('Realtime: Đã kết nối')).toBeVisible({ timeout: 10_000 });
 
     // Logout cleans session, cache, cookie, and disconnects WS
@@ -197,7 +198,7 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
   }) => {
     await loginThroughUi(page, CUSTOMER_EMAIL);
     await expect(page).toHaveURL(/\/customer$/);
-    await expect(page.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(page.getByText(CUSTOMER_NAME)).toBeVisible();
 
     let refreshPosts = 0;
     let simulateExpiredOnce = true;
@@ -209,7 +210,7 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
       await route.continue();
     });
 
-    await page.route('**/api/users/me', async (route) => {
+    await page.route('**/api/bookings/active', async (route) => {
       if (simulateExpiredOnce) {
         simulateExpiredOnce = false;
         await route.fulfill({
@@ -223,13 +224,14 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
     });
 
     const replayPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/users/me') && res.status() === 200,
+      (res) => res.url().includes('/api/bookings/active') && res.status() === 204,
     );
-    await page.getByRole('button', { name: 'Đồng bộ hồ sơ' }).click();
+    await page.getByRole('link', { name: 'Đơn của tôi' }).first().click();
+    await page.getByRole('link', { name: 'Trang chủ' }).first().click();
     await replayPromise;
 
     expect(refreshPosts).toBe(1);
-    await expect(page.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(page.getByText(CUSTOMER_NAME)).toBeVisible();
     await logoutThroughUi(page);
   });
 

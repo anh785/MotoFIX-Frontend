@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="150" viewBox="0 0 260 150" fill="none">
+<g fill="#EDEDED"><rect x="22" y="40" width="34" height="86"/><rect x="60" y="18" width="40" height="108"/><rect x="104" y="50" width="30" height="76"/><rect x="138" y="30" width="36" height="96"/><rect x="178" y="58" width="30" height="68"/></g>
+<g fill="#FFFFFF"><rect x="30" y="50" width="6" height="6"/><rect x="42" y="50" width="6" height="6"/><rect x="30" y="64" width="6" height="6"/><rect x="42" y="64" width="6" height="6"/><rect x="68" y="30" width="7" height="7"/><rect x="82" y="30" width="7" height="7"/><rect x="68" y="46" width="7" height="7"/><rect x="82" y="46" width="7" height="7"/><rect x="68" y="62" width="7" height="7"/><rect x="82" y="62" width="7" height="7"/><rect x="146" y="42" width="7" height="7"/><rect x="159" y="42" width="7" height="7"/><rect x="146" y="58" width="7" height="7"/><rect x="159" y="58" width="7" height="7"/></g>
+<path d="M4 128h252" stroke="#CFD8DC" stroke-width="2" stroke-linecap="round"/>
+<!-- scooter -->
+<circle cx="66" cy="112" r="15" fill="#263238"/><circle cx="66" cy="112" r="7" fill="#ECEFF1"/><circle cx="66" cy="112" r="2.5" fill="#78909C"/>
+<circle cx="172" cy="112" r="15" fill="#263238"/><circle cx="172" cy="112" r="7" fill="#ECEFF1"/><circle cx="172" cy="112" r="2.5" fill="#78909C"/>
+<path d="M62 100c4-26 16-40 34-40h22c10 0 14 8 20 14l16 4c6 2 10 8 10 16v20h-18c-4-8-12-10-18-4H92c-6-8-18-8-26 0Z" fill="#E53935"/>
+<path d="M118 60l6-24 12-2 2 6-6 2-2 14Z" fill="#B71C1C"/>
+<path d="M140 38h20" stroke="#263238" stroke-width="4" stroke-linecap="round"/>
+<rect x="88" y="70" width="46" height="9" rx="4" fill="#B71C1C"/>
+<!-- mechanic -->
+<circle cx="204" cy="66" r="9" fill="#F5CBA7"/>
+<path d="M195 63c0-9 6-13 12-13s9 4 9 8l-6 1-3-3Z" fill="#E53935"/><path d="M212 58h10l-4 4h-8Z" fill="#E53935"/>
+<path d="M196 76c8-4 18-2 22 6l4 18-12 6-14-4Z" fill="#E53935"/>
+<path d="M188 106l10 8 14-6 4-18-10 2-8 8-8-4Z" fill="#263238"/>
+<path d="M200 118l-8 10h18l2-12Z" fill="#263238"/><path d="M186 100l-18 10" stroke="#F5CBA7" stroke-width="5" stroke-linecap="round"/>
+<!-- toolbox -->
+<rect x="222" y="112" width="26" height="16" rx="2" fill="#E53935"/><rect x="222" y="118" width="26" height="3" fill="#B71C1C"/><path d="M230 112v-4h10v4" stroke="#B71C1C" stroke-width="2"/>
+</svg>

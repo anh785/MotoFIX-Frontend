@@ -10,6 +10,7 @@ import type {
   ResetPasswordWithTokenRequest,
   SwitchRoleRequest,
   SwitchRoleResponse,
+  UpdateUserProfileRequest,
   UserProfileResponse,
 } from '@/types/auth';
 
@@ -60,5 +61,12 @@ export async function switchRoleApi(payload: SwitchRoleRequest): Promise<SwitchR
 
 export async function getCurrentUserProfileApi(signal?: AbortSignal): Promise<UserProfileResponse> {
   const response = await httpClient.get<UserProfileResponse>('/users/me', { signal });
+  return response.data;
+}
+
+export async function updateUserProfileApi(
+  payload: UpdateUserProfileRequest,
+): Promise<UserProfileResponse> {
+  const response = await httpClient.put<UserProfileResponse>('/users/me', payload);
   return response.data;
 }

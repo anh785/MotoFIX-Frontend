@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { LogOut } from 'lucide-react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { notifyApiError } from '@/api/errorHandler';
 import { Avatar, Badge, BrandLogo, Button, ConfirmDialog, type BrandTheme } from '@/components/ui';
+import { useCurrentUserProfile } from '@/features/auth/hooks/useCurrentUserProfile';
 import { performLogout } from '@/features/auth/services/sessionManager';
 import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
-import { getRoleLabel, resolveActiveRole } from '@/utils/roles';
+import { getDefaultRouteForRole, getRoleLabel, resolveActiveRole } from '@/utils/roles';
 import styles from './AppShell.module.css';
 
 export interface NavItem {
@@ -16,6 +17,8 @@ export interface NavItem {
   label: string;
   icon: ReactNode;
   end?: boolean;
+  matchPaths?: string[];
+  pageTitle?: string;
 }
 
 export interface AppShellProps {
@@ -23,6 +26,8 @@ export interface AppShellProps {
   workspaceLabel: string;
   workspaceSubtitle: string;
   navItems: NavItem[];
+  pageTitleMap?: Record<string, string>;
+  footer?: ReactNode;
 }
 
 function formatWsBadge(status: ReturnType<typeof useWebSocketStatus>): {
@@ -40,10 +45,33 @@ function formatWsBadge(status: ReturnType<typeof useWebSocketStatus>): {
   }
 }
 
-export function AppShell({ theme, workspaceLabel, workspaceSubtitle, navItems }: AppShellProps) {
+function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (item.end) {
+    return pathname === item.to;
+  }
+  if (pathname === item.to || pathname.startsWith(`${item.to}/`)) {
+    return true;
+  }
+  if (item.matchPaths) {
+    return item.matchPaths.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
+  }
+  return false;
+}
+
+export function AppShell({
+  theme,
+  workspaceLabel,
+  workspaceSubtitle,
+  navItems,
+  pageTitleMap,
+  footer,
+}: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
+  const sessionUser = useAuthStore((state) => state.user);
+  const { data: profile } = useCurrentUserProfile();
   const wsStatus = useWebSocketStatus();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -52,11 +80,13 @@ export function AppShell({ theme, workspaceLabel, workspaceSubtitle, navItems }:
     document.body.dataset.theme = theme;
   }, [theme]);
 
-  const activeNav = navItems.find((item) =>
-    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
-  );
-  const pageTitle = activeNav?.label ?? workspaceLabel;
-  const activeRole = resolveActiveRole(user);
+  const activeNav = navItems.find((item) => isNavItemActive(location.pathname, item));
+  const pageTitle = pageTitleMap?.[location.pathname] ?? activeNav?.label ?? workspaceLabel;
+  const activeRole = resolveActiveRole(profile ?? sessionUser);
+  const homePath = getDefaultRouteForRole(activeRole);
+  const accountPath = `${homePath}/account`;
+  const displayName = profile?.fullName || sessionUser?.fullName || sessionUser?.email || '';
+  const avatarUrl = profile?.avatarUrl ?? null;
   const wsBadge = formatWsBadge(wsStatus);
 
   const handleLogoutConfirm = async () => {
@@ -79,33 +109,35 @@ export function AppShell({ theme, workspaceLabel, workspaceSubtitle, navItems }:
     <div className={styles.shell}>
       <aside className={styles.sidebar} aria-label="Điều hướng chính">
         <div className={styles.sidebarBrand}>
-          <BrandLogo theme={theme} subtitle={workspaceLabel} />
+          <Link to={homePath} className={styles.brandLink} aria-label="Trang chủ MotoFix">
+            <BrandLogo theme={theme} subtitle={workspaceLabel} />
+          </Link>
         </div>
 
         <span className={styles.sideCaption}>Điều hướng</span>
         <nav className={styles.sideMenu}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => cn(styles.sideLink, isActive && styles.sideLinkActive)}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            const active = isNavItemActive(location.pathname, item);
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={cn(styles.sideLink, active && styles.sideLinkActive)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <div className={styles.wsRow}>
-            <span>Trạng thái kênh</span>
-          </div>
           <Badge tone={wsBadge.tone} dot>
             {wsBadge.label}
           </Badge>
           <Button
-            variant="danger"
+            variant="secondary"
             size="sm"
             fullWidth
             leftIcon={<LogOut size={15} />}
@@ -119,9 +151,9 @@ export function AppShell({ theme, workspaceLabel, workspaceSubtitle, navItems }:
       <div className={styles.mainColumn}>
         <header className={styles.topbar}>
           <div className={styles.topLeft}>
-            <div className={styles.mobileBrand}>
+            <Link to={homePath} className={styles.mobileBrand} aria-label="Trang chủ MotoFix">
               <BrandLogo theme={theme} />
-            </div>
+            </Link>
             <div className={styles.pageHeading}>
               <h1 className={styles.headerTitle}>{pageTitle}</h1>
               <p className={styles.headerSubtitle}>{workspaceSubtitle}</p>
@@ -129,45 +161,38 @@ export function AppShell({ theme, workspaceLabel, workspaceSubtitle, navItems }:
           </div>
 
           <div className={styles.topRight}>
-            <div className={styles.userChip}>
+            <Link to={accountPath} className={styles.userChip} aria-label="Mở trang tài khoản">
               <div className={styles.userMeta}>
-                <span className={styles.userName}>{user?.fullName || user?.email}</span>
+                <span className={styles.userName}>{displayName}</span>
                 <span className={styles.userRole}>{getRoleLabel(activeRole)}</span>
               </div>
-              <Avatar name={user?.fullName || user?.email} size="md" />
-            </div>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<LogOut size={15} />}
-              onClick={() => setConfirmOpen(true)}
-              aria-label="Đăng xuất"
-            >
-              <span className={styles.logoutText}>Đăng xuất</span>
-            </Button>
+              <Avatar name={displayName} src={avatarUrl} size="md" />
+            </Link>
           </div>
         </header>
 
-        <main className={styles.content}>
+        <main className={cn(styles.content, !footer && styles.contentNoFooter)}>
           <Outlet />
         </main>
+
+        {footer}
       </div>
 
       <nav className={styles.mobileNav} aria-label="Điều hướng di động">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              cn(styles.mobileNavLink, isActive && styles.mobileNavLinkActive)
-            }
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
+        {navItems.map((item) => {
+          const active = isNavItemActive(location.pathname, item);
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={cn(styles.mobileNavLink, active && styles.mobileNavLinkActive)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
       </nav>
 
       <ConfirmDialog

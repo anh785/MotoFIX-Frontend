@@ -1,0 +1,153 @@
+.container {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary);
+  margin-bottom: 14px;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.pageHead {
+  margin-bottom: 20px;
+}
+
+.pageTitle {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.95px;
+  line-height: 1.18;
+  color: var(--text);
+}
+
+.pageSubtitle {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--subtext);
+}
+
+@media (max-width: 699px) {
+  .pageTitle {
+    font-size: 23px;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.listCol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vehicleRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--white);
+}
+
+.vehicleRowEditing {
+  border-color: var(--primary);
+  background-color: var(--primary-light);
+}
+
+.vehicleIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius);
+  background-color: var(--primary-light);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.vehicleMeta {
+  flex: 1;
+  min-width: 0;
+}
+
+.vehicleTitle {
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.vehiclePlate {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--subtext);
+}
+
+.vehicleActions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.formAside {
+  position: sticky;
+  top: 90px;
+}
+
+.formTitle {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background-color: var(--error-light);
+  border: 1px solid var(--error-border);
+  color: var(--error);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.skeletonStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 820px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .formAside {
+    position: static;
+  }
+}

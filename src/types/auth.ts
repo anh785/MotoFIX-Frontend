@@ -81,6 +81,13 @@ export interface UserProfileResponse {
   currentRole: string | null;
 }
 
+export interface UpdateUserProfileRequest {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  gender?: Gender | null;
+}
+
 export interface MessageResponse {
   message: string;
 }

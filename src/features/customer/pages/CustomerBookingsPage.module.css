@@ -1,0 +1,243 @@
+.container {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.pageHead {
+  margin-bottom: 22px;
+}
+
+.pageTitle {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.95px;
+  line-height: 1.18;
+  color: var(--text);
+}
+
+.pageSubtitle {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--subtext);
+}
+
+.compactTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 21px;
+  max-width: 760px;
+}
+
+.tab {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 11px 4px 12px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--subtext);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--primary-dark);
+}
+
+.tabActive {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.tabCount {
+  background-color: var(--primary-light);
+  color: var(--primary-dark);
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 5px;
+}
+
+.singleBookingArea {
+  max-width: 760px;
+  min-height: 240px;
+}
+
+.currentBookingCard {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--primary-border);
+  background-color: var(--white);
+  border-radius: var(--radius);
+  padding: 21px 20px 19px;
+  box-shadow: 0 3px 18px rgba(38, 50, 56, 0.04);
+}
+
+.currentBookingCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--primary);
+}
+
+.overline {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--subtext);
+  letter-spacing: 0.08em;
+  font-size: 11.5px;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+
+.liveIndicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-light);
+  flex-shrink: 0;
+}
+
+.currentTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.currentTitle {
+  font-size: 19px;
+  font-weight: 780;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.currentCode {
+  font-size: 13px;
+  color: var(--subtext);
+  margin-top: 5px;
+  margin-bottom: 16px;
+  word-break: break-all;
+}
+
+.currentDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.currentDetail {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.detailIcon {
+  color: var(--secondary);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.emptyStateCard {
+  width: 100%;
+  max-width: 760px;
+  margin: clamp(8px, 2.5vw, 24px) auto 0;
+  padding: clamp(40px, 6.5vw, 76px) clamp(20px, 4vw, 48px);
+  background-color: var(--white);
+  border: 1px dashed var(--primary-border);
+  border-radius: var(--radius);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.emptyIconBox {
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius);
+  background-color: var(--primary-light);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  margin-bottom: 22px;
+}
+
+.emptyTitle {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.emptyDesc {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--subtext);
+  max-width: 440px;
+  margin-bottom: 24px;
+}
+
+.emptyBtn {
+  min-height: 50px;
+  padding: 0 28px;
+  font-size: 15px;
+}
+
+.historyNoticeCard {
+  width: 100%;
+  max-width: 760px;
+  margin: clamp(8px, 2.5vw, 24px) auto 0;
+  padding: clamp(36px, 6vw, 64px) clamp(20px, 4vw, 48px);
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.historyDesc {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--subtext);
+  max-width: 460px;
+}
+
+@media (max-width: 740px) {
+  .currentBookingCard {
+    padding: 19px 17px;
+  }
+
+  .singleBookingArea {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 699px) {
+  .pageTitle {
+    font-size: 23px;
+  }
+}

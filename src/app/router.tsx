@@ -34,6 +34,22 @@ const ChangePasswordPage = lazy(() =>
     default: m.ChangePasswordPage,
   })),
 );
+const CustomerHomePage = lazy(() =>
+  import('@/features/customer/pages/CustomerHomePage').then((m) => ({
+    default: m.CustomerHomePage,
+  })),
+);
+const CustomerBookingsPage = lazy(() =>
+  import('@/features/customer/pages/CustomerBookingsPage').then((m) => ({
+    default: m.CustomerBookingsPage,
+  })),
+);
+const ProfilePage = lazy(() =>
+  import('@/features/profile/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+const VehiclesPage = lazy(() =>
+  import('@/features/vehicles/pages/VehiclesPage').then((m) => ({ default: m.VehiclesPage })),
+);
 const WorkspaceHomePage = lazy(() =>
   import('./pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage })),
 );
@@ -64,24 +80,10 @@ export function AppRoutes() {
 
           <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>
             <Route path="/customer" element={<CustomerLayout />}>
-              <Route
-                index
-                element={
-                  <WorkspaceHomePage
-                    heading="Trang chủ Khách hàng"
-                    description="Quản lý thông tin tài khoản và sẵn sàng đặt dịch vụ cứu hộ xe máy."
-                  />
-                }
-              />
-              <Route
-                path="bookings"
-                element={
-                  <WorkspaceHomePage
-                    heading="Đơn cứu hộ của tôi"
-                    description="Danh sách các yêu cầu cứu hộ của bạn sẽ hiển thị tại đây."
-                  />
-                }
-              />
+              <Route index element={<CustomerHomePage />} />
+              <Route path="bookings" element={<CustomerBookingsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="vehicles" element={<VehiclesPage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="change-password" element={<ChangePasswordPage />} />
               <Route path="*" element={<Navigate to="/customer" replace />} />

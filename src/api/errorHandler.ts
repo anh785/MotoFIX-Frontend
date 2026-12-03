@@ -52,6 +52,16 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
   'Current password is incorrect': 'Mật khẩu hiện tại không chính xác.',
   'Target role must be either CUSTOMER or PROVIDER':
     'Chỉ hỗ trợ chuyển đổi giữa vai trò Khách hàng và Thợ sửa xe.',
+  'Full name cannot be empty': 'Họ và tên không được để trống.',
+  'Phone number cannot be empty': 'Số điện thoại không được để trống.',
+  'You do not own this vehicle': 'Bạn không có quyền thao tác trên phương tiện này.',
+  'Vehicle not found': 'Không tìm thấy phương tiện yêu cầu.',
+  'Brand cannot be empty': 'Hãng xe không được để trống.',
+  'Model cannot be empty': 'Dòng xe không được để trống.',
+  'Unsupported image type': 'Định dạng ảnh không được hỗ trợ. Vui lòng chọn JPG, PNG hoặc WebP.',
+  'Only image or video files are allowed': 'Tệp tải lên không hợp lệ.',
+  'File is empty': 'Tệp tải lên đang trống.',
+  'File is too large (max 5 MB)': 'Dung lượng ảnh vượt quá giới hạn tối đa 5 MB.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {

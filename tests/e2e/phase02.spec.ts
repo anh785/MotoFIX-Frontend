@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 
 const PASSWORD = 'E2ePhase1@Password!';
+const CUSTOMER_NAME = 'E2E Customer Phase1';
 const CUSTOMER_EMAIL = 'e2e.customer.phase1@motofix.test';
 const DUAL_EMAIL = 'e2e.dual.phase2@motofix.test';
 
@@ -72,7 +73,7 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     await page.getByPlaceholder('Nhập mật khẩu').fill(PASSWORD);
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
     await expect(page).toHaveURL(/\/customer$/);
-    await expect(page.getByText(regEmail)).toBeVisible();
+    await expect(page.getByText('E2E Registered', { exact: true })).toBeVisible();
 
     await logoutThroughUi(page);
   });
@@ -190,7 +191,7 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     const tab2 = await context.newPage();
     await tab2.goto('/customer');
     await expect(tab2).toHaveURL(/\/customer$/);
-    await expect(tab2.getByText(cpEmail)).toBeVisible();
+    await expect(tab2.getByText('E2E Change Pwd')).toBeVisible();
 
     await tab1.getByRole('link', { name: 'Tài khoản' }).first().click();
     await expect(tab1).toHaveURL(/\/customer\/account$/);
@@ -236,7 +237,9 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     await expect(tab2).toHaveURL(/\/customer$/);
     await expect(tab2.locator('body')).toHaveAttribute('data-theme', 'customer');
 
-    // Switch Customer -> Provider on tab1
+    // Switch Customer -> Provider on tab1 from Account page (UI V12 placement)
+    await tab1.getByRole('link', { name: 'Tài khoản' }).first().click();
+    await expect(tab1).toHaveURL(/\/customer\/account$/);
     await tab1.getByRole('button', { name: /Sang chế độ Thợ/i }).click();
     await expect(tab1).toHaveURL(/\/provider$/);
     await expect(tab1.locator('body')).toHaveAttribute('data-theme', 'provider');
@@ -281,7 +284,7 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
 
     await loginThroughUi(tab1, CUSTOMER_EMAIL);
     await expect(tab1).toHaveURL(/\/customer$/);
-    await expect(tab1.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(tab1.getByText(CUSTOMER_NAME)).toBeVisible();
 
     tab1.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -289,17 +292,17 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     tab1.on('pageerror', (err) => pageErrors.push(err.message));
 
     await Promise.all([tab2.goto('/customer'), tab3.goto('/customer')]);
-    await expect(tab2.getByText(CUSTOMER_EMAIL)).toBeVisible();
-    await expect(tab3.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(tab2.getByText(CUSTOMER_NAME)).toBeVisible();
+    await expect(tab3.getByText(CUSTOMER_NAME)).toBeVisible();
 
     // Simultaneous F5 across 3 tabs
     await Promise.all([tab1.reload(), tab2.reload(), tab3.reload()]);
     await expect(tab1).toHaveURL(/\/customer$/);
     await expect(tab2).toHaveURL(/\/customer$/);
     await expect(tab3).toHaveURL(/\/customer$/);
-    await expect(tab1.getByText(CUSTOMER_EMAIL)).toBeVisible();
-    await expect(tab2.getByText(CUSTOMER_EMAIL)).toBeVisible();
-    await expect(tab3.getByText(CUSTOMER_EMAIL)).toBeVisible();
+    await expect(tab1.getByText(CUSTOMER_NAME)).toBeVisible();
+    await expect(tab2.getByText(CUSTOMER_NAME)).toBeVisible();
+    await expect(tab3.getByText(CUSTOMER_NAME)).toBeVisible();
 
     // Customer without PROVIDER role does not see switch button on Account page
     await tab1.goto('/customer/account');
