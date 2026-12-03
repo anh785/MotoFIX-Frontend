@@ -1,5 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { PageLoading } from '@/components/ui';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { CustomerLayout } from '@/layouts/CustomerLayout';
@@ -8,134 +9,149 @@ import { GuestRoute } from './guards/GuestRoute';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { RoleRoute } from './guards/RoleRoute';
 import { RootRedirect } from './guards/RootRedirect';
-import { ForbiddenPage } from './pages/ForbiddenPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { WorkspacePlaceholderPage } from './pages/WorkspacePlaceholderPage';
+
+const LoginPage = lazy(() =>
+  import('@/features/auth/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const RegisterPage = lazy(() =>
+  import('@/features/auth/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import('@/features/auth/pages/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('@/features/auth/pages/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
+const AccountPage = lazy(() =>
+  import('@/features/auth/pages/AccountPage').then((m) => ({ default: m.AccountPage })),
+);
+const ChangePasswordPage = lazy(() =>
+  import('@/features/auth/pages/ChangePasswordPage').then((m) => ({
+    default: m.ChangePasswordPage,
+  })),
+);
+const WorkspaceHomePage = lazy(() =>
+  import('./pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage })),
+);
+const ForbiddenPage = lazy(() =>
+  import('./pages/ForbiddenPage').then((m) => ({ default: m.ForbiddenPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<RootRedirect />} />
+    <Suspense fallback={<PageLoading message="Đang tải trang..." />}>
+      <Routes>
+        <Route path="/" element={<RootRedirect />} />
 
-      <Route element={<GuestRoute />}>
-        <Route element={<AuthLayout />}>
-          <Route path="/login" element={<LoginPage />} />
-        </Route>
-      </Route>
-
-      <Route element={<ProtectedRoute />}>
-        <Route path="/forbidden" element={<ForbiddenPage />} />
-
-        <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>
-          <Route path="/customer" element={<CustomerLayout />}>
-            <Route
-              index
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Không gian Khách hàng"
-                  description="Nền tảng điều hướng và xác thực cho khách hàng MotoFix đã sẵn sàng."
-                />
-              }
-            />
-            <Route
-              path="bookings"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Đơn cứu hộ của tôi"
-                  description="Chức năng quản lý đơn cứu hộ khách hàng sẽ được triển khai ở Phase tiếp theo."
-                />
-              }
-            />
-            <Route
-              path="account"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Tài khoản Khách hàng"
-                  description="Thông tin hồ sơ cá nhân đồng bộ trực tiếp từ Spring Boot Backend."
-                />
-              }
-            />
-            <Route path="*" element={<Navigate to="/customer" replace />} />
+        <Route element={<GuestRoute />}>
+          <Route element={<AuthLayout />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
           </Route>
         </Route>
 
-        <Route element={<RoleRoute allowedRoles={['PROVIDER']} />}>
-          <Route path="/provider" element={<ProviderLayout />}>
-            <Route
-              index
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Không gian Đối tác Thợ"
-                  description="Nền tảng điều hướng và xác thực cho đối tác thợ sửa xe MotoFix đã sẵn sàng."
-                />
-              }
-            />
-            <Route
-              path="bookings"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Đơn cứu hộ của thợ"
-                  description="Chức năng nhận và xử lý đơn cứu hộ sẽ được triển khai ở Phase tiếp theo."
-                />
-              }
-            />
-            <Route
-              path="revenue"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Doanh thu đối tác"
-                  description="Báo cáo doanh thu của thợ sẽ được tích hợp ở Phase tiếp theo."
-                />
-              }
-            />
-            <Route
-              path="account"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Tài khoản Đối tác"
-                  description="Thông tin hồ sơ cá nhân đồng bộ trực tiếp từ Spring Boot Backend."
-                />
-              }
-            />
-            <Route path="*" element={<Navigate to="/provider" replace />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/forbidden" element={<ForbiddenPage />} />
+
+          <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>
+            <Route path="/customer" element={<CustomerLayout />}>
+              <Route
+                index
+                element={
+                  <WorkspaceHomePage
+                    heading="Trang chủ Khách hàng"
+                    description="Quản lý thông tin tài khoản và sẵn sàng đặt dịch vụ cứu hộ xe máy."
+                  />
+                }
+              />
+              <Route
+                path="bookings"
+                element={
+                  <WorkspaceHomePage
+                    heading="Đơn cứu hộ của tôi"
+                    description="Danh sách các yêu cầu cứu hộ của bạn sẽ hiển thị tại đây."
+                  />
+                }
+              />
+              <Route path="account" element={<AccountPage />} />
+              <Route path="change-password" element={<ChangePasswordPage />} />
+              <Route path="*" element={<Navigate to="/customer" replace />} />
+            </Route>
+          </Route>
+
+          <Route element={<RoleRoute allowedRoles={['PROVIDER']} />}>
+            <Route path="/provider" element={<ProviderLayout />}>
+              <Route
+                index
+                element={
+                  <WorkspaceHomePage
+                    heading="Trang chủ Đối tác Thợ"
+                    description="Không gian làm việc và quản lý phiên dành cho đối tác thợ sửa xe."
+                  />
+                }
+              />
+              <Route
+                path="bookings"
+                element={
+                  <WorkspaceHomePage
+                    heading="Đơn cứu hộ của thợ"
+                    description="Các yêu cầu cứu hộ được phân phối sẽ hiển thị tại đây."
+                  />
+                }
+              />
+              <Route
+                path="revenue"
+                element={
+                  <WorkspaceHomePage
+                    heading="Doanh thu đối tác"
+                    description="Thông tin doanh thu từ các đơn cứu hộ đã hoàn tất sẽ hiển thị tại đây."
+                  />
+                }
+              />
+              <Route path="account" element={<AccountPage />} />
+              <Route path="change-password" element={<ChangePasswordPage />} />
+              <Route path="*" element={<Navigate to="/provider" replace />} />
+            </Route>
+          </Route>
+
+          <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route
+                index
+                element={
+                  <WorkspaceHomePage
+                    heading="Bảng điều hành Quản trị viên"
+                    description="Không gian quản trị và giám sát hệ thống cứu hộ MotoFix."
+                  />
+                }
+              />
+              <Route
+                path="providers"
+                element={
+                  <WorkspaceHomePage
+                    heading="Duyệt hồ sơ thợ"
+                    description="Danh sách hồ sơ đối tác thợ chờ xét duyệt sẽ hiển thị tại đây."
+                  />
+                }
+              />
+              <Route path="account" element={<AccountPage />} />
+              <Route path="change-password" element={<ChangePasswordPage />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
+            </Route>
           </Route>
         </Route>
 
-        <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route
-              index
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Bảng điều hành Quản trị viên"
-                  description="Nền tảng điều hướng và xác thực cho quản trị viên MotoFix đã sẵn sàng."
-                />
-              }
-            />
-            <Route
-              path="providers"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Duyệt hồ sơ thợ"
-                  description="Nghiệp vụ kiểm duyệt đối tác thợ sửa xe sẽ được tích hợp ở Phase tiếp theo."
-                />
-              }
-            />
-            <Route
-              path="account"
-              element={
-                <WorkspacePlaceholderPage
-                  heading="Tài khoản Quản trị viên"
-                  description="Thông tin hồ sơ quản trị đồng bộ trực tiếp từ Spring Boot Backend."
-                />
-              }
-            />
-            <Route path="*" element={<Navigate to="/admin" replace />} />
-          </Route>
-        </Route>
-      </Route>
-
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 }

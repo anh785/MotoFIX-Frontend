@@ -89,4 +89,28 @@ describe('wsClient', () => {
     expect(mockDeactivate).toHaveBeenCalledTimes(1);
     expect(wsClient.getStatus()).toBe('disconnected');
   });
+
+  it('reconnectWithNewToken drops old subscriptions and connects with the updated token', async () => {
+    const { wsClient } = await import('@/services/wsClient');
+    useAuthStore.getState().setSession('jwt-customer', {
+      id: 'u-1',
+      fullName: 'User',
+      email: 'u@motofix.vn',
+      roles: ['CUSTOMER', 'PROVIDER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    wsClient.connect();
+    wsClient.subscribe('/topic/customers/u-1', () => {});
+    expect(wsClient.getActiveDestinationCount()).toBe(1);
+
+    useAuthStore.getState().updateRoleSession('jwt-provider', 'PROVIDER');
+    await wsClient.reconnectWithNewToken();
+
+    expect(mockDeactivate).toHaveBeenCalled();
+    expect(mockActivate).toHaveBeenCalledTimes(2);
+    expect(wsClient.getActiveDestinationCount()).toBe(0);
+    expect(wsClient.getStatus()).toBe('connected');
+  });
 });

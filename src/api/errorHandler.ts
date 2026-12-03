@@ -35,11 +35,23 @@ export class ApiError extends Error {
   }
 }
 
-const KNOWN_SAFE_401_MESSAGES: Record<string, string> = {
+const KNOWN_SAFE_MESSAGES: Record<string, string> = {
   'Invalid email or password': 'Email hoặc mật khẩu không chính xác.',
   'Account is locked': 'Tài khoản của bạn đang bị khóa. Vui lòng liên hệ hỗ trợ.',
   'Invalid or expired refresh token': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Invalid login session': 'Phiên đăng nhập không hợp lệ hoặc đã kết thúc.',
+  'User is not authenticated': 'Vui lòng đăng nhập để tiếp tục.',
+  'Email already exists': 'Email này đã được đăng ký. Vui lòng sử dụng email khác.',
+  'Phone already exists': 'Số điện thoại này đã được đăng ký.',
+  'Email does not exist': 'Không tìm thấy tài khoản với email này.',
+  'Invalid or expired password reset token': 'Mã đặt lại mật khẩu không đúng hoặc đã hết hiệu lực.',
+  'Password reset token has expired': 'Mã đặt lại mật khẩu đã hết hạn. Vui lòng yêu cầu mã mới.',
+  'New password and confirmation password do not match': 'Mật khẩu xác nhận không khớp.',
+  'New password must not be the same as the current password':
+    'Mật khẩu mới không được trùng với mật khẩu hiện tại.',
+  'Current password is incorrect': 'Mật khẩu hiện tại không chính xác.',
+  'Target role must be either CUSTOMER or PROVIDER':
+    'Chỉ hỗ trợ chuyển đổi giữa vai trò Khách hàng và Thợ sửa xe.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {
@@ -47,7 +59,6 @@ function sanitizeBackendMessage(raw: unknown): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
 
-  // Guard against leaking stack traces, SQL exceptions, or Java internals
   const lower = trimmed.toLowerCase();
   if (
     lower.includes('internal server error:') ||
@@ -132,9 +143,9 @@ export function normalizeApiError(error: unknown): ApiError {
 
     const safeBackendMsg = sanitizeBackendMessage(payload.message);
     const mappedMsg =
-      status === 401 && safeBackendMsg && KNOWN_SAFE_401_MESSAGES[safeBackendMsg]
-        ? KNOWN_SAFE_401_MESSAGES[safeBackendMsg]
-        : (safeBackendMsg ?? defaultMessageForStatus(status));
+      (safeBackendMsg ? KNOWN_SAFE_MESSAGES[safeBackendMsg] : undefined) ??
+      safeBackendMsg ??
+      defaultMessageForStatus(status);
 
     return new ApiError({
       status,

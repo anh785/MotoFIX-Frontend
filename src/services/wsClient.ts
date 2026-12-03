@@ -33,11 +33,21 @@ class MotoFixWsClient {
   private client: Client | null = null;
   private status: WsConnectionStatus = 'idle';
   private statusListeners = new Set<(status: WsConnectionStatus) => void>();
+  private reconnectListeners = new Set<() => void>();
   private subscriptions = new Map<string, TopicSubscriptionEntry>();
   private hasConnectedOnce = false;
+  private wasDropped = false;
+  private authFailureDetected = false;
+  private recoveryAttempted = false;
+  private authRecoveryHandler: (() => Promise<string | null>) | null = null;
+  private lifecycleChain: Promise<void> = Promise.resolve();
 
   getStatus(): WsConnectionStatus {
     return this.status;
+  }
+
+  registerAuthRecovery(handler: () => Promise<string | null>): void {
+    this.authRecoveryHandler = handler;
   }
 
   onStatusChange(listener: (status: WsConnectionStatus) => void): () => void {
@@ -45,6 +55,13 @@ class MotoFixWsClient {
     listener(this.status);
     return () => {
       this.statusListeners.delete(listener);
+    };
+  }
+
+  onReconnect(listener: () => void): () => void {
+    this.reconnectListeners.add(listener);
+    return () => {
+      this.reconnectListeners.delete(listener);
     };
   }
 
@@ -56,59 +73,103 @@ class MotoFixWsClient {
     }
   }
 
-  private ensureClient(): Client {
-    if (this.client) {
-      return this.client;
-    }
-
+  private createStompClient(): Client {
     const client = new Client({
       brokerURL: resolveBrokerUrl(),
       reconnectDelay: 3000,
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       beforeConnect: async () => {
-        const token = useAuthStore.getState().accessToken;
-        if (!token) {
+        let token = useAuthStore.getState().accessToken;
+        if (this.authFailureDetected && this.authRecoveryHandler) {
+          if (this.recoveryAttempted) {
+            await client.deactivate();
+            this.setStatus('disconnected');
+            return;
+          }
+          this.recoveryAttempted = true;
+          token = await this.authRecoveryHandler();
+          this.authFailureDetected = false;
+        }
+
+        if (!token || useAuthStore.getState().status !== 'authenticated') {
           await client.deactivate();
           this.setStatus('disconnected');
           return;
         }
+
         client.connectHeaders = {
           Authorization: `Bearer ${token}`,
         };
       },
       onConnect: () => {
+        const reconnectedAfterDrop = this.hasConnectedOnce && this.wasDropped;
         this.hasConnectedOnce = true;
+        this.wasDropped = false;
+        this.authFailureDetected = false;
+        this.recoveryAttempted = false;
         this.setStatus('connected');
         this.resubscribeAll();
+
+        if (reconnectedAfterDrop) {
+          void queryClient.invalidateQueries();
+          for (const listener of this.reconnectListeners) {
+            listener();
+          }
+        }
       },
       onDisconnect: () => {
         this.clearStompHandles();
         this.setStatus('disconnected');
       },
-      onWebSocketClose: () => {
+      onWebSocketClose: (event) => {
         this.clearStompHandles();
-        if (this.client?.active && useAuthStore.getState().accessToken) {
+        const closeEvent = event as CloseEvent | undefined;
+        const reason = (closeEvent?.reason || '').toLowerCase();
+        if (closeEvent?.code === 1008 || reason.includes('expired') || reason.includes('invalid')) {
+          this.authFailureDetected = true;
+        }
+
+        if (
+          this.client?.active &&
+          useAuthStore.getState().accessToken &&
+          useAuthStore.getState().status === 'authenticated'
+        ) {
+          if (this.hasConnectedOnce) {
+            this.wasDropped = true;
+          }
           this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
         } else {
           this.setStatus('disconnected');
         }
       },
       onStompError: (frame) => {
-        const msg = frame.headers['message'] || '';
-        if (msg.toLowerCase().includes('expired') || msg.toLowerCase().includes('credential')) {
+        const msg = (frame.headers['message'] || '').toLowerCase();
+        if (
+          msg.includes('expired') ||
+          msg.includes('credential') ||
+          msg.includes('accessdenied') ||
+          msg.includes('unauthenticated')
+        ) {
+          this.authFailureDetected = true;
           this.setStatus('reconnecting');
         }
       },
     });
 
-    this.client = client;
     return client;
   }
 
+  private ensureClient(): Client {
+    if (!this.client) {
+      this.client = this.createStompClient();
+    }
+    return this.client;
+  }
+
   connect(): void {
-    const token = useAuthStore.getState().accessToken;
-    if (!token) return;
+    const state = useAuthStore.getState();
+    if (!state.accessToken || state.status !== 'authenticated') return;
 
     const client = this.ensureClient();
     if (client.active) {
@@ -116,28 +177,51 @@ class MotoFixWsClient {
     }
 
     this.hasConnectedOnce = false;
+    this.wasDropped = false;
+    this.authFailureDetected = false;
+    this.recoveryAttempted = false;
     this.setStatus('connecting');
     client.activate();
   }
 
-  async disconnect(): Promise<void> {
-    this.clearStompHandles();
-    this.subscriptions.clear();
-    this.hasConnectedOnce = false;
+  async disconnect(clearSubscriptions = true): Promise<void> {
+    this.lifecycleChain = this.lifecycleChain.then(async () => {
+      this.clearStompHandles();
+      if (clearSubscriptions) {
+        this.subscriptions.clear();
+      }
+      this.hasConnectedOnce = false;
+      this.wasDropped = false;
+      this.authFailureDetected = false;
+      this.recoveryAttempted = false;
 
-    if (this.client) {
-      const current = this.client;
-      this.client = null;
-      await current.deactivate();
-    }
+      if (this.client) {
+        const current = this.client;
+        this.client = null;
+        await current.deactivate();
+      }
 
-    this.setStatus('disconnected');
+      this.setStatus('disconnected');
+    });
+
+    return this.lifecycleChain;
+  }
+
+  /**
+   * Re-establishes the STOMP connection after role switch or account switch so
+   * the Backend binds the new JWT role claims and drops any prior role subscriptions.
+   */
+  async reconnectWithNewToken(): Promise<void> {
+    await this.disconnect(true);
+    this.connect();
   }
 
   refreshAuthIfNeeded(): void {
     if (!this.client || !this.client.active) return;
     const token = useAuthStore.getState().accessToken;
     if (!token) return;
+    this.recoveryAttempted = false;
+    this.authFailureDetected = false;
     this.client.connectHeaders = {
       Authorization: `Bearer ${token}`,
     };
@@ -171,10 +255,6 @@ class MotoFixWsClient {
     };
   }
 
-  /**
-   * Convenience helper for Phase 02+: automatically invalidate TanStack Query keys
-   * when an event arrives on a STOMP destination without duplicate subscriptions.
-   */
   subscribeWithQueryInvalidation(
     destination: string,
     getQueryKeys: (payload: unknown) => ReadonlyArray<readonly unknown[]>,

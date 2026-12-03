@@ -1,18 +1,19 @@
 import { RefreshCw } from 'lucide-react';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Badge, Button, Card, ErrorState, Skeleton } from '@/components/ui';
+import { RoleSwitchCard } from '@/features/auth/components/RoleSwitchCard';
 import { useCurrentUserProfile } from '@/features/auth/hooks/useCurrentUserProfile';
 import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { useAuthStore } from '@/stores/authStore';
 import { getRoleLabel, resolveActiveRole } from '@/utils/roles';
-import styles from './WorkspacePlaceholderPage.module.css';
+import styles from './WorkspaceHomePage.module.css';
 
-export interface WorkspacePlaceholderPageProps {
+export interface WorkspaceHomePageProps {
   heading: string;
   description: string;
 }
 
-export function WorkspacePlaceholderPage({ heading, description }: WorkspacePlaceholderPageProps) {
+export function WorkspaceHomePage({ heading, description }: WorkspaceHomePageProps) {
   const sessionUser = useAuthStore((state) => state.user);
   const wsStatus = useWebSocketStatus();
   const { data: profile, isLoading, isError, error, refetch, isFetching } = useCurrentUserProfile();
@@ -60,17 +61,15 @@ export function WorkspacePlaceholderPage({ heading, description }: WorkspacePlac
             </div>
             <div className={styles.infoRow}>
               <span className={styles.infoLabel}>Vai trò hiện tại</span>
-              <span className={styles.infoValue}>{activeRole || '—'}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}>Quyền tài khoản</span>
-              <span className={styles.infoValue}>
-                {(profile?.roles ?? sessionUser?.roles ?? []).join(', ') || '—'}
-              </span>
+              <span className={styles.infoValue}>{getRoleLabel(activeRole)}</span>
             </div>
             <div className={styles.infoRow}>
               <span className={styles.infoLabel}>Trạng thái tài khoản</span>
-              <span className={styles.infoValue}>{profile?.status || 'active'}</span>
+              <span className={styles.infoValue}>
+                {profile?.status === 'active'
+                  ? 'Đang hoạt động'
+                  : profile?.status || 'Đang hoạt động'}
+              </span>
             </div>
           </div>
         )}
@@ -88,16 +87,22 @@ export function WorkspacePlaceholderPage({ heading, description }: WorkspacePlac
         </div>
       </Card>
 
-      <Card padding="lg" className={styles.statusCard}>
-        <h3 className={styles.sectionTitle}>Nền tảng kỹ thuật Phase 01</h3>
-        <Badge tone={wsStatus === 'connected' ? 'success' : 'warning'} dot>
-          WebSocket STOMP: {wsStatus}
-        </Badge>
-        <p className={styles.note}>
-          Khung điều hướng, xác thực JWT, khôi phục phiên qua HttpOnly Cookie, bộ nhớ đệm TanStack
-          Query và kênh WebSocket STOMP đã được kích hoạt sẵn sàng cho các đợt nghiệp vụ tiếp theo.
-        </p>
-      </Card>
+      <div className={styles.statusCard}>
+        <RoleSwitchCard
+          rolesOverride={profile?.roles ?? sessionUser?.roles}
+          currentRoleOverride={profile?.currentRole ?? sessionUser?.currentRole}
+        />
+
+        <Card padding="lg" className={styles.statusCard}>
+          <h3 className={styles.sectionTitle}>Trạng thái kết nối</h3>
+          <Badge tone={wsStatus === 'connected' ? 'success' : 'warning'} dot>
+            Kênh đồng bộ: {wsStatus === 'connected' ? 'Đã kết nối' : wsStatus}
+          </Badge>
+          <p className={styles.note}>
+            Tài khoản của bạn đã sẵn sàng sử dụng các dịch vụ cứu hộ xe máy trực tuyến trên MotoFix.
+          </p>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -2,22 +2,24 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Lock, Mail } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { BrandLogo, Button, Input, PasswordInput } from '@/components/ui';
 import { getDefaultRouteForRole, resolveActiveRole } from '@/utils/roles';
 import { loginSchema, type LoginFormValues } from '../schemas/loginSchema';
 import { performLogin } from '../services/sessionManager';
-import styles from './LoginPage.module.css';
+import styles from './AuthPages.module.css';
 
 interface LocationState {
   from?: string;
+  registeredEmail?: string;
 }
 
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const state = location.state as LocationState | null;
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -27,7 +29,7 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: '',
+      email: state?.registeredEmail ?? '',
       password: '',
     },
   });
@@ -40,7 +42,7 @@ export function LoginPage() {
       const result = await performLogin(values);
       const role = resolveActiveRole(result.user);
       const defaultRoute = getDefaultRouteForRole(role);
-      const requestedFrom = (location.state as LocationState | null)?.from;
+      const requestedFrom = state?.from;
 
       const target =
         requestedFrom && requestedFrom.startsWith(defaultRoute) ? requestedFrom : defaultRoute;
@@ -93,13 +95,22 @@ export function LoginPage() {
             {...register('password')}
           />
 
+          <div className={styles.rowLinks}>
+            <Link to="/forgot-password" className={styles.link}>
+              Quên mật khẩu?
+            </Link>
+          </div>
+
           <Button type="submit" size="lg" fullWidth loading={isSubmitting}>
             {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </Button>
         </form>
 
         <p className={styles.footerNote}>
-          Hệ thống cứu hộ xe máy MotoFix · Phiên bản nền tảng Phase 01
+          Chưa có tài khoản MotoFix?{' '}
+          <Link to="/register" className={styles.link}>
+            Đăng ký ngay
+          </Link>
         </p>
       </div>
     </div>

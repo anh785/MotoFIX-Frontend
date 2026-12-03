@@ -1,12 +1,29 @@
-import { registerHttpSessionCallbacks, refreshSessionSingleFlight } from '@/api/httpClient';
-import { clearPrivateQueryCache } from '@/api/queryClient';
+import { toast } from 'sonner';
 import { ApiError, normalizeApiError } from '@/api/errorHandler';
-import { useAuthStore } from '@/stores/authStore';
+import { refreshSessionSingleFlight, registerHttpSessionCallbacks } from '@/api/httpClient';
+import { clearPrivateQueryCache } from '@/api/queryClient';
 import { wsClient } from '@/services/wsClient';
-import type { LoginRequest, LoginResponse } from '@/types/auth';
-import { loginApi, logoutApi } from '../api/authApi';
+import { useAuthStore } from '@/stores/authStore';
+import type {
+  ChangePasswordRequest,
+  LoginRequest,
+  LoginResponse,
+  SwitchableRole,
+  SwitchRoleResponse,
+} from '@/types/auth';
+import { resolveActiveRole } from '@/utils/roles';
+import { changePasswordApi, loginApi, logoutApi, switchRoleApi } from '../api/authApi';
+import {
+  broadcastSessionCleared,
+  broadcastSessionUpdated,
+  requestPeerSession,
+  subscribeSessionSync,
+  type SessionSyncMessage,
+} from './sessionSync';
 
 let bootstrapPromise: Promise<boolean> | null = null;
+let syncInitialized = false;
+let pendingHydrateResolve: ((hydrated: boolean) => void) | null = null;
 
 registerHttpSessionCallbacks({
   onTokenRefreshed: () => {
@@ -17,10 +34,121 @@ registerHttpSessionCallbacks({
   },
 });
 
+wsClient.registerAuthRecovery(refreshSessionSingleFlight);
+
+function applyRemoteSessionUpdate(
+  msg: Extract<SessionSyncMessage, { type: 'SESSION_UPDATED' }>,
+): void {
+  const store = useAuthStore.getState();
+  const prevUserId = store.user?.id;
+  const prevRole = store.user?.currentRole;
+  const roleOrUserChanged =
+    prevUserId !== msg.user.id ||
+    (prevRole ?? '').toUpperCase() !== (msg.user.currentRole ?? '').toUpperCase();
+
+  const nextActiveRole =
+    msg.reason === 'ROLE_SWITCH' && roleOrUserChanged ? resolveActiveRole(msg.user) : null;
+  store.setSession(msg.accessToken, msg.user, nextActiveRole);
+
+  if (pendingHydrateResolve) {
+    const resolve = pendingHydrateResolve;
+    pendingHydrateResolve = null;
+    resolve(true);
+    return;
+  }
+
+  if (msg.reason === 'ROLE_SWITCH' || roleOrUserChanged) {
+    clearPrivateQueryCache();
+    void wsClient.reconnectWithNewToken();
+    if (msg.reason === 'ROLE_SWITCH') {
+      toast.info('Vai trò tài khoản đã được cập nhật từ một tab khác.', {
+        id: 'sync-role-switch',
+      });
+    }
+  } else {
+    wsClient.refreshAuthIfNeeded();
+  }
+}
+
+function applyRemoteSessionClear(
+  msg: Extract<SessionSyncMessage, { type: 'SESSION_CLEARED' }>,
+): void {
+  const wasAuthenticated = useAuthStore.getState().status === 'authenticated';
+  void wsClient.disconnect();
+  clearPrivateQueryCache();
+  useAuthStore.getState().clearSession();
+
+  if (wasAuthenticated) {
+    const message =
+      msg.reason === 'PASSWORD_CHANGED'
+        ? 'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.'
+        : msg.reason === 'LOGOUT'
+          ? 'Bạn đã đăng xuất ở một tab khác.'
+          : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    toast.info(message, { id: `sync-clear-${msg.reason}` });
+  }
+}
+
+export function initMultiTabSessionSync(): () => void {
+  if (syncInitialized) {
+    return () => {};
+  }
+  syncInitialized = true;
+
+  const unsubscribe = subscribeSessionSync((msg) => {
+    if (msg.type === 'SESSION_UPDATED') {
+      applyRemoteSessionUpdate(msg);
+      return;
+    }
+
+    if (msg.type === 'SESSION_CLEARED') {
+      applyRemoteSessionClear(msg);
+      return;
+    }
+
+    if (msg.type === 'SESSION_REQUEST') {
+      const state = useAuthStore.getState();
+      if (state.status === 'authenticated' && state.accessToken && state.user) {
+        broadcastSessionUpdated('HYDRATE', state.accessToken, state.user);
+      }
+    }
+  });
+
+  return () => {
+    unsubscribe();
+    syncInitialized = false;
+  };
+}
+
+function tryHydrateFromOpenTab(): Promise<boolean> {
+  if (typeof BroadcastChannel === 'undefined') {
+    return Promise.resolve(false);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      pendingHydrateResolve = null;
+      resolve(false);
+    }, 100);
+
+    pendingHydrateResolve = (hydrated: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      pendingHydrateResolve = null;
+      resolve(hydrated);
+    };
+
+    requestPeerSession();
+  });
+}
+
 /**
- * Restores session on initial load / F5 via HttpOnly refresh cookie.
- * Shared in-flight promise prevents React StrictMode double-invoke from causing
- * concurrent refresh rotation 409 conflicts on the Backend.
+ * Restores session on initial load / F5 via open peer tab or HttpOnly refresh cookie.
+ * Shared in-flight promise prevents React StrictMode double-invoke from firing duplicate refresh calls.
  */
 export function bootstrapSession(): Promise<boolean> {
   if (bootstrapPromise) {
@@ -28,6 +156,8 @@ export function bootstrapSession(): Promise<boolean> {
   }
 
   bootstrapPromise = (async () => {
+    initMultiTabSessionSync();
+
     const store = useAuthStore.getState();
     if (store.accessToken && store.user) {
       store.setStatus('authenticated');
@@ -35,6 +165,12 @@ export function bootstrapSession(): Promise<boolean> {
     }
 
     store.setStatus('bootstrapping');
+
+    const hydrated = await tryHydrateFromOpenTab();
+    if (hydrated && useAuthStore.getState().accessToken) {
+      return true;
+    }
+
     const token = await refreshSessionSingleFlight();
     if (token) {
       return true;
@@ -58,6 +194,7 @@ export async function performLogin(payload: LoginRequest): Promise<LoginResponse
   clearPrivateQueryCache();
   useAuthStore.getState().setSession(response.accessToken, response.user);
   wsClient.connect();
+  broadcastSessionUpdated('LOGIN', response.accessToken, response.user);
   return response;
 }
 
@@ -66,11 +203,10 @@ export async function performLogout(): Promise<void> {
     await logoutApi();
   } catch (error) {
     const apiError = normalizeApiError(error);
-    // 409 means backend blocked logout due to active booking: preserve session and surface conflict
+    // 409 means backend blocked logout due to active booking: preserve session and do NOT broadcast logout
     if (apiError.status === 409) {
       throw apiError;
     }
-    // 401 means session already expired on server; still clean up local state
     if (apiError.status !== 401 && !(apiError instanceof ApiError && apiError.status === 401)) {
       throw apiError;
     }
@@ -79,4 +215,38 @@ export async function performLogout(): Promise<void> {
   await wsClient.disconnect();
   clearPrivateQueryCache();
   useAuthStore.getState().clearSession();
+  broadcastSessionCleared('LOGOUT');
+}
+
+export async function performChangePassword(payload: ChangePasswordRequest): Promise<string> {
+  const response = await changePasswordApi(payload);
+  await wsClient.disconnect();
+  clearPrivateQueryCache();
+  useAuthStore.getState().clearSession();
+  broadcastSessionCleared('PASSWORD_CHANGED');
+  return response.message;
+}
+
+export async function performSwitchRole(targetRole: SwitchableRole): Promise<SwitchRoleResponse> {
+  if (targetRole !== 'CUSTOMER' && targetRole !== 'PROVIDER') {
+    throw new ApiError({
+      status: 400,
+      message: 'Chỉ hỗ trợ chuyển đổi giữa vai trò Khách hàng và Thợ sửa xe.',
+    });
+  }
+
+  const response = await switchRoleApi({ targetRole });
+  const nextRole: SwitchableRole =
+    response.currentRole?.toUpperCase() === 'PROVIDER' ? 'PROVIDER' : 'CUSTOMER';
+
+  clearPrivateQueryCache();
+  useAuthStore.getState().updateRoleSession(response.token, nextRole);
+
+  const updatedUser = useAuthStore.getState().user;
+  if (updatedUser) {
+    broadcastSessionUpdated('ROLE_SWITCH', response.token, updatedUser);
+  }
+
+  await wsClient.reconnectWithNewToken();
+  return response;
 }
