@@ -1,0 +1,39 @@
+.state {
+  text-align: center;
+  padding: var(--space-8) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.iconBox {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius);
+  background-color: var(--primary-light);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+}
+
+.errorIconBox {
+  background-color: var(--error-light);
+  color: var(--error);
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.description {
+  font-size: var(--text-sm);
+  color: var(--subtext);
+  max-width: 380px;
+}
+
+.action {
+  margin-top: var(--space-2);
+}

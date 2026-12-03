@@ -1,0 +1,38 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mark {
+  width: 42px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.word {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  color: var(--text);
+}
+
+.wordAccent {
+  color: var(--primary);
+}
+
+.subtitle {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}

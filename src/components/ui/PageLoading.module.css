@@ -1,0 +1,21 @@
+.pageLoading {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background-color: var(--gray);
+  color: var(--subtext);
+}
+
+.inline {
+  min-height: 240px;
+  background-color: transparent;
+}
+
+.message {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

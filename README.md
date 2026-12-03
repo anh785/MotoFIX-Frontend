@@ -1,0 +1,56 @@
+# MotoFIX Frontend
+
+Ứng dụng Frontend chính thức của hệ thống cứu hộ xe máy lưu động **MotoFix**, xây dựng bằng React + TypeScript + Vite.
+
+## Yêu cầu môi trường
+
+- **Node.js**: 22 LTS hoặc 24 LTS (`npm` đi kèm)
+- **Backend**: `IE104-InternetVaCongNgheWeb-Backend` chạy tại `http://localhost:8080`
+- **Database**: Supabase (kết nối qua Spring Boot Backend; Frontend không kết nối trực tiếp Supabase)
+
+## Cài đặt
+
+```bash
+npm install
+```
+
+Sao chép file cấu hình mẫu:
+
+```bash
+cp .env.example .env
+```
+
+Các biến môi trường mặc định:
+
+- `VITE_API_BASE_URL=/api`
+- `VITE_API_TIMEOUT_MS=15000`
+- `VITE_WS_URL=/ws`
+- `VITE_API_PROXY_TARGET=http://localhost:8080`
+- `VITE_WS_PROXY_TARGET=http://localhost:8080`
+
+> Lưu ý khi chạy Spring Boot Backend ở local: cần cấu hình `AUTH_CORS_ALLOWED_ORIGINS=http://localhost:5173` cho Backend để cho phép CORS và WebSocket Origin từ `http://localhost:5173`.
+
+## Các lệnh thường dùng
+
+```bash
+# Chạy dev server (http://localhost:5173)
+npm run dev
+
+# Kiểm tra TypeScript (strict mode)
+npm run typecheck
+
+# Kiểm tra ESLint
+npm run lint
+
+# Kiểm tra format Prettier
+npm run format:check
+
+# Chạy unit test & component test (Vitest)
+npm run test
+
+# Chạy End-to-End test (Playwright)
+npm run test:e2e
+
+# Build production
+npm run build
+```
