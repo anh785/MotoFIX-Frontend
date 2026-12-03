@@ -28,7 +28,7 @@ Các biến môi trường mặc định:
 - `VITE_API_PROXY_TARGET=http://localhost:8080`
 - `VITE_WS_PROXY_TARGET=http://localhost:8080`
 
-> Lưu ý khi chạy Spring Boot Backend ở local: cần cấu hình `AUTH_CORS_ALLOWED_ORIGINS=http://localhost:5173` cho Backend để cho phép CORS và WebSocket Origin từ `http://localhost:5173`.
+> Lưu ý: Khi chạy Spring Boot Backend bằng `./mvnw spring-boot:run` hoặc với `SPRING_PROFILES_ACTIVE=dev`, Backend tự động cấu hình CORS cho `http://localhost:5173` và cookie phù hợp với HTTP local. Production vẫn giữ HTTPS + Secure Cookie mặc định.
 
 ## Các lệnh thường dùng
 
