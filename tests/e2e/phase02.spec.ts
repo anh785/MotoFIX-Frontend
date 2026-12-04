@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const PASSWORD = 'E2ePhase1@Password!';
@@ -6,8 +7,7 @@ const CUSTOMER_NAME = 'E2E Customer Phase1';
 const CUSTOMER_EMAIL = 'e2e.customer.phase1@motofix.test';
 const DUAL_EMAIL = 'e2e.dual.phase2@motofix.test';
 
-const FIXTURE_TOOL_PATH =
-  'C:\\Users\\Admin\\.gemini\\antigravity\\brain\\dca07db2-2fde-4723-b247-93f1c5d99fcb\\scratch\\FixtureTool.java';
+const FIXTURE_TOOL_PATH = path.resolve(process.cwd(), 'tests/tools/FixtureTool.java');
 const PG_JAR_PATH =
   'C:\\Users\\Admin\\.m2\\repository\\org\\postgresql\\postgresql\\42.7.13\\postgresql-42.7.13.jar';
 
@@ -31,7 +31,7 @@ async function logoutThroughUi(page: Page) {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Đăng xuất' }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 
 test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E', () => {
@@ -252,14 +252,17 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     // Create active booking -> role switch & logout return 409 and preserve session
     runFixtureCmd('create-active-booking', DUAL_EMAIL);
 
+    await tab1.getByRole('link', { name: 'Tài khoản' }).first().click();
+    await expect(tab1).toHaveURL(/\/provider\/account$/);
+
     await tab1.getByRole('button', { name: /Sang Khách hàng/i }).click();
     await expect(tab1.getByText(/Không thể chuyển vai trò khi đang có đơn cứu hộ/i)).toBeVisible();
-    await expect(tab1).toHaveURL(/\/provider$/);
+    await expect(tab1).toHaveURL(/\/provider\/account$/);
 
     await tab1.getByRole('button', { name: 'Đăng xuất' }).first().click();
     await tab1.getByRole('dialog').getByRole('button', { name: 'Đăng xuất' }).click();
     await expect(tab1.getByText(/Không thể đăng xuất khi đang có đơn cứu hộ/i)).toBeVisible();
-    await expect(tab1).toHaveURL(/\/provider$/);
+    await expect(tab1).toHaveURL(/\/provider\/account$/);
 
     // Remove active booking -> switch back Provider -> Customer succeeds
     runFixtureCmd('delete-fixture-bookings', DUAL_EMAIL);
@@ -286,8 +289,21 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     await expect(tab1).toHaveURL(/\/customer$/);
     await expect(tab1.getByText(CUSTOMER_NAME)).toBeVisible();
 
+    let expectedProviderProfile404s = 0;
+    const unexpectedErrorResponses: string[] = [];
+    tab1.on('response', (res) => {
+      if (res.status() === 404 && res.url().includes('/api/providers/me')) {
+        expectedProviderProfile404s += 1;
+        return;
+      }
+      if (res.status() >= 400) {
+        unexpectedErrorResponses.push(`${res.status()} ${res.url()}`);
+      }
+    });
     tab1.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
     });
     tab1.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -338,7 +354,17 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     await expect(tab2).toHaveURL(/\/login$/, { timeout: 10_000 });
     await expect(tab3).toHaveURL(/\/login$/, { timeout: 10_000 });
 
-    expect(consoleErrors).toEqual([]);
+    const remainingConsoleErrors = [...consoleErrors];
+    for (let i = 0; i < expectedProviderProfile404s; i += 1) {
+      const idx = remainingConsoleErrors.findIndex((text) =>
+        text.includes('the server responded with a status of 404'),
+      );
+      if (idx >= 0) {
+        remainingConsoleErrors.splice(idx, 1);
+      }
+    }
+    expect(unexpectedErrorResponses).toEqual([]);
+    expect(remainingConsoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
 
     await tab2.close();

@@ -1,0 +1,287 @@
+.wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  width: fit-content;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.leftCol {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.topMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.codeSub {
+  font-size: 12.5px;
+  color: var(--subtext);
+}
+
+.vehicleTitle {
+  margin-top: 8px;
+  font-size: 21px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+
+.infoList {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.infoRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13.5px;
+}
+
+.infoRow:last-child {
+  border-bottom: 0;
+}
+
+.infoRow span {
+  color: var(--subtext);
+  flex-shrink: 0;
+}
+
+.infoRow strong {
+  color: var(--text);
+  text-align: right;
+  word-break: break-word;
+}
+
+.countdownStrong {
+  color: var(--primary-dark) !important;
+}
+
+.mapHeading {
+  margin-top: 16px;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.mapBox {
+  position: relative;
+  height: 270px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: #eceff1;
+}
+
+.sectionTitle {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.mediaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 10px;
+}
+
+.mediaTile {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--gray);
+  aspect-ratio: 4 / 3;
+}
+
+.mediaTile img,
+.mediaTile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mediaEmpty {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--subtext);
+}
+
+.asideCard {
+  position: sticky;
+  top: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--primary-dark);
+  text-transform: uppercase;
+}
+
+.decisionTitle {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 850;
+  color: var(--text);
+}
+
+.decisionDesc {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--subtext);
+}
+
+.actionRow {
+  display: flex;
+  gap: 10px;
+}
+
+.acceptForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.priceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pricePreview {
+  padding: 9px 11px;
+  border-radius: var(--radius);
+  background-color: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  font-size: 12.5px;
+  color: var(--primary-dark);
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  color: var(--text);
+  resize: vertical;
+  outline: none;
+  font-family: inherit;
+}
+
+.textarea:focus {
+  border-color: var(--primary);
+}
+
+.fieldError {
+  font-size: 12px;
+  color: var(--error);
+}
+
+.alertError {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background-color: var(--error-light);
+  border: 1px solid var(--error-border);
+  color: var(--error);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.disclaimer {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--subtext);
+}
+
+.resultBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resultIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background-color: var(--success-light);
+  color: var(--success);
+  display: grid;
+  place-items: center;
+}
+
+@media (max-width: 920px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .asideCard {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .priceGrid {
+    grid-template-columns: 1fr;
+  }
+}

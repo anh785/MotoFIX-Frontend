@@ -65,6 +65,31 @@ const ProfilePage = lazy(() =>
 const VehiclesPage = lazy(() =>
   import('@/features/vehicles/pages/VehiclesPage').then((m) => ({ default: m.VehiclesPage })),
 );
+const ProviderHomePage = lazy(() =>
+  import('@/features/provider/pages/ProviderHomePage').then((m) => ({
+    default: m.ProviderHomePage,
+  })),
+);
+const ProviderProfilePage = lazy(() =>
+  import('@/features/provider/pages/ProviderProfilePage').then((m) => ({
+    default: m.ProviderProfilePage,
+  })),
+);
+const ProviderOfferDetailPage = lazy(() =>
+  import('@/features/provider/pages/ProviderOfferDetailPage').then((m) => ({
+    default: m.ProviderOfferDetailPage,
+  })),
+);
+const ProviderBookingsPage = lazy(() =>
+  import('@/features/provider/pages/ProviderBookingsPage').then((m) => ({
+    default: m.ProviderBookingsPage,
+  })),
+);
+const ProviderRevenuePage = lazy(() =>
+  import('@/features/provider/pages/ProviderRevenuePage').then((m) => ({
+    default: m.ProviderRevenuePage,
+  })),
+);
 const WorkspaceHomePage = lazy(() =>
   import('./pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage })),
 );
@@ -103,6 +128,7 @@ export function AppRoutes() {
               <Route path="bookings" element={<CustomerBookingsPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="vehicles" element={<VehiclesPage />} />
+              <Route path="provider-register" element={<ProviderProfilePage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="change-password" element={<ChangePasswordPage />} />
               <Route path="*" element={<Navigate to="/customer" replace />} />
@@ -111,33 +137,16 @@ export function AppRoutes() {
 
           <Route element={<RoleRoute allowedRoles={['PROVIDER']} />}>
             <Route path="/provider" element={<ProviderLayout />}>
+              <Route index element={<ProviderHomePage />} />
+              <Route path="offers/:offerId" element={<ProviderOfferDetailPage mode="incoming" />} />
               <Route
-                index
-                element={
-                  <WorkspaceHomePage
-                    heading="Trang chủ Đối tác Thợ"
-                    description="Không gian làm việc và quản lý phiên dành cho đối tác thợ sửa xe."
-                  />
-                }
+                path="accepted-offers/:offerId"
+                element={<ProviderOfferDetailPage mode="accepted" />}
               />
-              <Route
-                path="bookings"
-                element={
-                  <WorkspaceHomePage
-                    heading="Đơn cứu hộ của thợ"
-                    description="Các yêu cầu cứu hộ được phân phối sẽ hiển thị tại đây."
-                  />
-                }
-              />
-              <Route
-                path="revenue"
-                element={
-                  <WorkspaceHomePage
-                    heading="Doanh thu đối tác"
-                    description="Thông tin doanh thu từ các đơn cứu hộ đã hoàn tất sẽ hiển thị tại đây."
-                  />
-                }
-              />
+              <Route path="bookings" element={<ProviderBookingsPage />} />
+              <Route path="revenue" element={<ProviderRevenuePage />} />
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="provider-profile" element={<ProviderProfilePage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="change-password" element={<ChangePasswordPage />} />
               <Route path="*" element={<Navigate to="/provider" replace />} />

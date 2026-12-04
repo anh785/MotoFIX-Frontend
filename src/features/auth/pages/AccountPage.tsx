@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import {
   Bike,
+  Building2,
   ChevronRight,
   FileText,
   HelpCircle,
   KeyRound,
   LogOut,
   Pencil,
+  Star,
   User,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError, notifyApiError } from '@/api/errorHandler';
 import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Modal, Skeleton } from '@/components/ui';
+import { useProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { useVehicles } from '@/features/vehicles/hooks/useVehicles';
 import { useAuthStore } from '@/stores/authStore';
 import { getRoleLabel, resolveActiveRole } from '@/utils/roles';
@@ -27,8 +30,10 @@ export function AccountPage() {
   const { data: profile, isLoading, isError, error, refetch } = useCurrentUserProfile();
   const activeRole = resolveActiveRole(profile ?? sessionUser);
   const isCustomer = activeRole === 'CUSTOMER';
+  const isProvider = activeRole === 'PROVIDER';
 
   const { data: vehicles = [] } = useVehicles();
+  const { data: providerProfile } = useProviderProfile(isCustomer || isProvider);
 
   const [infoModal, setInfoModal] = useState<'policy' | 'faq' | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -92,15 +97,35 @@ export function AccountPage() {
             <h3 className={styles.heroName}>{displayName}</h3>
             <p className={styles.heroSub}>{contactLine}</p>
           </div>
-          {isCustomer ? (
-            <Link
-              to="/customer/profile"
-              className={styles.profileEditSmall}
-              aria-label="Chỉnh sửa hồ sơ"
-              title="Chỉnh sửa thông tin cá nhân"
-            >
-              <Pencil size={17} />
-            </Link>
+          {isCustomer || isProvider ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              {isProvider && providerProfile && (
+                <Badge
+                  tone={
+                    providerProfile.approvalStatus === 'APPROVED'
+                      ? 'success'
+                      : providerProfile.approvalStatus === 'REJECTED'
+                        ? 'danger'
+                        : 'warning'
+                  }
+                  dot
+                >
+                  {providerProfile.approvalStatus === 'APPROVED'
+                    ? 'Đã duyệt'
+                    : providerProfile.approvalStatus === 'REJECTED'
+                      ? 'Bị từ chối'
+                      : 'Chờ duyệt'}
+                </Badge>
+              )}
+              <Link
+                to={`${basePath}/profile`}
+                className={styles.profileEditSmall}
+                aria-label="Chỉnh sửa hồ sơ"
+                title="Chỉnh sửa thông tin cá nhân"
+              >
+                <Pencil size={17} />
+              </Link>
+            </div>
           ) : (
             <Badge tone="primary" dot>
               {getRoleLabel(activeRole)}
@@ -121,19 +146,21 @@ export function AccountPage() {
           <h3>Cá nhân</h3>
         </div>
 
+        {(isCustomer || isProvider) && (
+          <Link to={`${basePath}/profile`} className={styles.menuItem}>
+            <span className={styles.menuIconBox} aria-hidden="true">
+              <User size={19} />
+            </span>
+            <span className={styles.menuText}>
+              <span className={styles.menuTitle}>Thông tin cá nhân</span>
+              <small className={styles.menuDesc}>Chỉnh sửa hồ sơ và ảnh đại diện</small>
+            </span>
+            <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
+          </Link>
+        )}
+
         {isCustomer && (
           <>
-            <Link to="/customer/profile" className={styles.menuItem}>
-              <span className={styles.menuIconBox} aria-hidden="true">
-                <User size={19} />
-              </span>
-              <span className={styles.menuText}>
-                <span className={styles.menuTitle}>Thông tin cá nhân</span>
-                <small className={styles.menuDesc}>Chỉnh sửa hồ sơ và ảnh đại diện</small>
-              </span>
-              <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
-            </Link>
-
             <Link to="/customer/vehicles" className={styles.menuItem}>
               <span className={styles.menuIconBox} aria-hidden="true">
                 <Bike size={19} />
@@ -146,6 +173,79 @@ export function AccountPage() {
               </span>
               <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
             </Link>
+
+            <Link to="/customer/provider-register" className={styles.menuItem}>
+              <span className={styles.menuIconBox} aria-hidden="true">
+                <Building2 size={19} />
+              </span>
+              <span className={styles.menuText}>
+                <span className={styles.menuTitle}>
+                  {providerProfile ? 'Hồ sơ thợ sửa xe' : 'Đăng ký làm thợ sửa xe'}
+                </span>
+                <small className={styles.menuDesc}>
+                  {providerProfile
+                    ? providerProfile.approvalStatus === 'APPROVED'
+                      ? 'Đã phê duyệt · Có thể chuyển sang chế độ Thợ'
+                      : providerProfile.approvalStatus === 'REJECTED'
+                        ? 'Hồ sơ bị từ chối · Nhấn để cập nhật và gửi lại'
+                        : 'Đang chờ quản trị viên xét duyệt hồ sơ'
+                    : 'Nộp thông tin cơ sở và giấy tờ để nhận đơn cứu hộ'}
+                </small>
+              </span>
+              {providerProfile && (
+                <Badge
+                  tone={
+                    providerProfile.approvalStatus === 'APPROVED'
+                      ? 'success'
+                      : providerProfile.approvalStatus === 'REJECTED'
+                        ? 'danger'
+                        : 'warning'
+                  }
+                >
+                  {providerProfile.approvalStatus === 'APPROVED'
+                    ? 'Đã duyệt'
+                    : providerProfile.approvalStatus === 'REJECTED'
+                      ? 'Từ chối'
+                      : 'Chờ duyệt'}
+                </Badge>
+              )}
+              <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
+            </Link>
+          </>
+        )}
+
+        {isProvider && (
+          <>
+            <Link to="/provider/provider-profile" className={styles.menuItem}>
+              <span className={styles.menuIconBox} aria-hidden="true">
+                <Building2 size={19} />
+              </span>
+              <span className={styles.menuText}>
+                <span className={styles.menuTitle}>Hồ sơ thợ sửa xe</span>
+                <small className={styles.menuDesc}>
+                  {providerProfile
+                    ? `${providerProfile.businessName || 'Cơ sở sửa xe'} · Bán kính ${providerProfile.serviceRadiusKm ?? 5} km`
+                    : 'Cập nhật địa chỉ cơ sở, giấy tờ và bán kính phục vụ'}
+                </small>
+              </span>
+              <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
+            </Link>
+
+            {providerProfile && (
+              <div className={styles.menuItem} aria-label="Đánh giá của thợ">
+                <span className={styles.menuIconBox} aria-hidden="true">
+                  <Star size={19} />
+                </span>
+                <span className={styles.menuText}>
+                  <span className={styles.menuTitle}>Điểm đánh giá đối tác</span>
+                  <small className={styles.menuDesc}>
+                    {providerProfile.ratingAvg != null
+                      ? `${providerProfile.ratingAvg.toFixed(1)} / 5.0 · ${providerProfile.ratingCount} lượt đánh giá`
+                      : `Chưa có điểm trung bình · ${providerProfile.ratingCount} lượt đánh giá`}
+                  </small>
+                </span>
+              </div>
+            )}
           </>
         )}
 
@@ -164,7 +264,7 @@ export function AccountPage() {
           <h3>Khác</h3>
         </div>
 
-        {isCustomer && (
+        {(isCustomer || isProvider) && (
           <>
             <button
               type="button"

@@ -17,7 +17,7 @@ function getLowerExtension(fileName: string): string {
   return idx >= 0 ? fileName.slice(idx).toLowerCase() : '';
 }
 
-export function validateAvatarFile(file: File): string | null {
+export function validateImageUploadFile(file: File, targetLabel = 'tệp ảnh'): string | null {
   if (!file || file.size === 0) {
     return 'Tệp ảnh không hợp lệ hoặc đang trống.';
   }
@@ -31,7 +31,7 @@ export function validateAvatarFile(file: File): string | null {
   }
 
   if (mime && !mime.startsWith('image/')) {
-    return 'Chỉ hỗ trợ tệp ảnh làm ảnh đại diện.';
+    return `Chỉ hỗ trợ tệp ảnh làm ${targetLabel}.`;
   }
 
   if (!hasValidExt) {
@@ -43,6 +43,14 @@ export function validateAvatarFile(file: File): string | null {
   }
 
   return null;
+}
+
+export function validateAvatarFile(file: File): string | null {
+  return validateImageUploadFile(file, 'ảnh đại diện');
+}
+
+export function validateProviderDocumentFile(file: File): string | null {
+  return validateImageUploadFile(file, 'giấy tờ xác minh');
 }
 
 export type BookingMediaValidation =

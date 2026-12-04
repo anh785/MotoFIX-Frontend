@@ -9,7 +9,7 @@ const PROVIDER_EMAIL = 'e2e.provider.phase1@motofix.test';
 
 const ARTIFACT_DIR =
   'C:/Users/Admin/.gemini/antigravity/brain/dca07db2-2fde-4723-b247-93f1c5d99fcb';
-const FIXTURE_TOOL_PATH = `${ARTIFACT_DIR}/scratch/FixtureTool.java`;
+const FIXTURE_TOOL_PATH = path.resolve(process.cwd(), 'tests/tools/FixtureTool.java');
 const MEDIA_LOG_PATH = `${ARTIFACT_DIR}/scratch/e2e-uploaded-media.json`;
 const PG_JAR_PATH =
   'C:\\Users\\Admin\\.m2\\repository\\org\\postgresql\\postgresql\\42.7.13\\postgresql-42.7.13.jar';

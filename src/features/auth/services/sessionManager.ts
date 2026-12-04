@@ -3,6 +3,7 @@ import { ApiError, normalizeApiError } from '@/api/errorHandler';
 import { refreshSessionSingleFlight, registerHttpSessionCallbacks } from '@/api/httpClient';
 import { clearPrivateQueryCache } from '@/api/queryClient';
 import { useRescueDraftStore } from '@/features/bookings/stores/rescueDraftStore';
+import { providerLocationService } from '@/features/provider/services/providerLocationService';
 import { wsClient } from '@/services/wsClient';
 import { useAuthStore } from '@/stores/authStore';
 import type {
@@ -31,6 +32,7 @@ registerHttpSessionCallbacks({
     wsClient.refreshAuthIfNeeded();
   },
   onSessionInvalidated: () => {
+    providerLocationService.resetState();
     useRescueDraftStore.getState().clearDraft();
     void wsClient.disconnect();
   },
@@ -60,6 +62,7 @@ function applyRemoteSessionUpdate(
   }
 
   if (msg.reason === 'ROLE_SWITCH' || roleOrUserChanged) {
+    providerLocationService.resetState();
     useRescueDraftStore.getState().clearDraft();
     clearPrivateQueryCache();
     void wsClient.reconnectWithNewToken();
@@ -77,6 +80,7 @@ function applyRemoteSessionClear(
   msg: Extract<SessionSyncMessage, { type: 'SESSION_CLEARED' }>,
 ): void {
   const wasAuthenticated = useAuthStore.getState().status === 'authenticated';
+  providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
   void wsClient.disconnect();
   clearPrivateQueryCache();
@@ -217,6 +221,7 @@ export async function performLogout(): Promise<void> {
   }
 
   await wsClient.disconnect();
+  providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
   clearPrivateQueryCache();
   useAuthStore.getState().clearSession();
@@ -226,6 +231,7 @@ export async function performLogout(): Promise<void> {
 export async function performChangePassword(payload: ChangePasswordRequest): Promise<string> {
   const response = await changePasswordApi(payload);
   await wsClient.disconnect();
+  providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
   clearPrivateQueryCache();
   useAuthStore.getState().clearSession();
@@ -246,6 +252,7 @@ export async function performSwitchRole(targetRole: SwitchableRole): Promise<Swi
     response.currentRole?.toUpperCase() === 'PROVIDER' ? 'PROVIDER' : 'CUSTOMER';
 
   clearPrivateQueryCache();
+  providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
   useAuthStore.getState().updateRoleSession(response.token, nextRole);
 

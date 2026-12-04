@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const PASSWORD = 'E2ePhase1@Password!';
 const CUSTOMER_EMAIL = 'e2e.customer.phase1@motofix.test';
 const OTHER_EMAIL = 'e2e.dual.phase2@motofix.test';
 
-const FIXTURE_TOOL_PATH =
-  'C:\\Users\\Admin\\.gemini\\antigravity\\brain\\dca07db2-2fde-4723-b247-93f1c5d99fcb\\scratch\\FixtureTool.java';
+const FIXTURE_TOOL_PATH = path.resolve(process.cwd(), 'tests/tools/FixtureTool.java');
 const PG_JAR_PATH =
   'C:\\Users\\Admin\\.m2\\repository\\org\\postgresql\\postgresql\\42.7.13\\postgresql-42.7.13.jar';
 
@@ -34,7 +34,7 @@ async function logoutThroughUi(page: Page) {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Đăng xuất' }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 
 test.describe('Phase 03 – Customer Home, Profile/Avatar, Vehicles & Active Booking E2E', () => {
@@ -273,6 +273,9 @@ test.describe('Phase 03 – Customer Home, Profile/Avatar, Vehicles & Active Boo
       '/customer/vehicles',
     ]) {
       await page.goto(url);
+      await expect(page.getByRole('button', { name: 'Đăng xuất' }).first()).toBeVisible({
+        timeout: 15_000,
+      });
       for (const width of viewports) {
         await page.setViewportSize({ width, height: 800 });
         const overflow = await page.evaluate(

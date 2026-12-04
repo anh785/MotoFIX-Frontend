@@ -1,0 +1,220 @@
+import { useState } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  History,
+  MapPin,
+  Wallet,
+  Wrench,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { normalizeApiError } from '@/api/errorHandler';
+import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
+import { useActiveBooking } from '@/features/bookings/hooks/useActiveBooking';
+import { useWebSocketStatus } from '@/hooks/useWebSocket';
+import { BOOKING_STATUS_META } from '@/types/booking';
+import { cn } from '@/utils/cn';
+import { useAcceptedOffers } from '../hooks/useProviderData';
+import { formatDistanceMeters, formatVnd } from '../utils/offerFormat';
+import styles from './ProviderBookingsPage.module.css';
+
+export function ProviderBookingsPage() {
+  const [tab, setTab] = useState<'active' | 'history'>('active');
+  const wsStatus = useWebSocketStatus();
+  const shouldPollFallback = wsStatus === 'reconnecting' || wsStatus === 'disconnected';
+
+  const {
+    data: activeBooking,
+    isLoading: activeLoading,
+    isError: activeError,
+    error: activeErrObj,
+    refetch: refetchActive,
+  } = useActiveBooking();
+
+  const {
+    data: acceptedOffers = [],
+    isLoading: acceptedLoading,
+    isError: acceptedError,
+    error: acceptedErrObj,
+    refetch: refetchAccepted,
+  } = useAcceptedOffers(true, shouldPollFallback);
+
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.pageHead}>
+        <h2 className={styles.pageTitle}>Đơn của tôi</h2>
+        <p className={styles.pageSubtitle}>
+          Theo dõi các yêu cầu đã đồng ý chờ khách chọn và công việc cứu hộ được phân công.
+        </p>
+      </div>
+
+      <div className={styles.tabs} role="tablist" aria-label="Phân loại đơn của thợ">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'active'}
+          className={cn(styles.tabBtn, tab === 'active' && styles.tabActive)}
+          onClick={() => setTab('active')}
+        >
+          Đang xử lý
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          className={cn(styles.tabBtn, tab === 'history' && styles.tabActive)}
+          onClick={() => setTab('history')}
+        >
+          Lịch sử
+        </button>
+      </div>
+
+      {tab === 'active' ? (
+        activeLoading || acceptedLoading ? (
+          <Card padding="lg">
+            <Skeleton height={140} width="100%" />
+          </Card>
+        ) : activeError || acceptedError ? (
+          <Card padding="lg">
+            <ErrorState
+              title="Không thể tải thông tin đơn của bạn"
+              description={normalizeApiError(activeErrObj ?? acceptedErrObj).message}
+              onRetry={() => {
+                void refetchActive();
+                void refetchAccepted();
+              }}
+            />
+          </Card>
+        ) : activeBooking ? (
+          <Card padding="lg" className={styles.activeJobCard}>
+            <div className={styles.overline}>
+              <span className={styles.liveDot} aria-hidden="true" />
+              <span>CÔNG VIỆC ĐANG ĐƯỢC PHÂN CÔNG</span>
+            </div>
+
+            <div className={styles.titleRow}>
+              <h3 className={styles.jobTitle}>
+                {[activeBooking.vehicleBrand, activeBooking.vehicleModel]
+                  .filter(Boolean)
+                  .join(' ') || 'Xe máy cứu hộ'}
+              </h3>
+              <Badge tone={BOOKING_STATUS_META[activeBooking.status]?.tone ?? 'info'}>
+                {BOOKING_STATUS_META[activeBooking.status]?.label ?? activeBooking.status}
+              </Badge>
+            </div>
+
+            <p className={styles.codeSub}>
+              Mã đơn: {activeBooking.id}
+              {activeBooking.vehicleLicensePlate
+                ? ` · Biển số: ${activeBooking.vehicleLicensePlate}`
+                : ''}
+            </p>
+
+            <div className={styles.detailLine}>
+              <Wrench size={16} className={styles.detailIcon} aria-hidden="true" />
+              <span>{activeBooking.problemDescription}</span>
+            </div>
+
+            {activeBooking.address && (
+              <div className={styles.detailLine}>
+                <MapPin size={16} className={styles.detailIcon} aria-hidden="true" />
+                <span>{activeBooking.address}</span>
+              </div>
+            )}
+
+            <div className={styles.nextNotice}>
+              Khách hàng đã chọn bạn thực hiện đơn cứu hộ này. Thao tác di chuyển, khám xe và báo
+              giá trực tiếp sẽ được tích hợp ở giai đoạn tiếp theo.
+            </div>
+          </Card>
+        ) : acceptedOffers.length > 0 ? (
+          <section className={styles.acceptedSection} aria-label="Offer đã đồng ý chờ khách chọn">
+            <div className={styles.acceptedHead}>
+              <h3>Đang chờ khách chọn thợ</h3>
+              <Badge tone="warning">{acceptedOffers.length} yêu cầu</Badge>
+            </div>
+            <p className={styles.acceptedNote}>
+              Bạn chưa có đơn đang làm. Khi khách hàng chọn bạn, công việc sẽ chuyển sang trạng thái
+              đang xử lý tại đây.
+            </p>
+
+            {acceptedOffers.map((offer) => {
+              const vehicle =
+                [offer.vehicleBrand, offer.vehicleModel].filter(Boolean).join(' ') ||
+                'Yêu cầu cứu hộ';
+              const dist = formatDistanceMeters(offer.distanceM);
+
+              return (
+                <article key={offer.offerId} className={styles.acceptedCard}>
+                  <span className={styles.acceptedIcon} aria-hidden="true">
+                    <CheckCircle2 size={18} />
+                  </span>
+
+                  <div className={styles.acceptedBody}>
+                    <div className={styles.titleRow}>
+                      <strong>{vehicle}</strong>
+                      <Badge tone="warning">Chờ khách chọn</Badge>
+                    </div>
+                    <p style={{ fontSize: 13.5, color: 'var(--text)' }}>
+                      {offer.problemDescription || '—'}
+                    </p>
+                    <div className={styles.acceptedMeta}>
+                      {dist && (
+                        <span>
+                          <MapPin size={12} style={{ display: 'inline', marginRight: 4 }} />
+                          {dist}
+                        </span>
+                      )}
+                      {offer.estimatedMin != null && offer.estimatedMax != null && (
+                        <span>
+                          <Wallet size={12} style={{ display: 'inline', marginRight: 4 }} />
+                          {formatVnd(offer.estimatedMin)} – {formatVnd(offer.estimatedMax)}
+                        </span>
+                      )}
+                      {offer.estimatedArrivalMinutes != null && (
+                        <span>
+                          <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
+                          Dự kiến {offer.estimatedArrivalMinutes} phút
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <Link to={`/provider/accepted-offers/${offer.offerId}`}>
+                    <Button variant="secondary" size="sm" rightIcon={<ChevronRight size={15} />}>
+                      Xem chi tiết
+                    </Button>
+                  </Link>
+                </article>
+              );
+            })}
+          </section>
+        ) : (
+          <Card padding="lg">
+            <EmptyState
+              icon={<ClipboardList size={28} />}
+              title="Bạn chưa có đơn đang làm"
+              description="Hãy quay lại Trang chủ để bật nhận đơn và phản hồi các yêu cầu cứu hộ mới."
+              action={
+                <Link to="/provider">
+                  <Button rightIcon={<ArrowRight size={16} />}>Xem yêu cầu mới</Button>
+                </Link>
+              }
+            />
+          </Card>
+        )
+      ) : (
+        <Card padding="lg">
+          <EmptyState
+            icon={<History size={28} />}
+            title="Lịch sử đơn sửa chữa"
+            description="Danh sách chi tiết các đơn đã hoàn thành hoặc đã hủy của thợ sẽ được cập nhật ở giai đoạn tiếp theo."
+          />
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -15,7 +15,10 @@ export function useActiveBooking() {
   return useQuery({
     queryKey: queryKeys.bookings.active(user?.id, activeRole),
     queryFn: ({ signal }) => getActiveBookingApi(signal),
-    enabled: status === 'authenticated' && Boolean(user?.id) && activeRole === 'CUSTOMER',
+    enabled:
+      status === 'authenticated' &&
+      Boolean(user?.id) &&
+      (activeRole === 'CUSTOMER' || activeRole === 'PROVIDER'),
     staleTime: 15_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,

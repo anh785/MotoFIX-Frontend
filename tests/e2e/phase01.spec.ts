@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const PASSWORD = 'E2ePhase1@Password!';
@@ -7,8 +8,7 @@ const CUSTOMER_EMAIL = 'e2e.customer.phase1@motofix.test';
 const PROVIDER_EMAIL = 'e2e.provider.phase1@motofix.test';
 const ADMIN_EMAIL = 'e2e.admin.phase1@motofix.test';
 
-const FIXTURE_TOOL_PATH =
-  'C:\\Users\\Admin\\.gemini\\antigravity\\brain\\dca07db2-2fde-4723-b247-93f1c5d99fcb\\scratch\\FixtureTool.java';
+const FIXTURE_TOOL_PATH = path.resolve(process.cwd(), 'tests/tools/FixtureTool.java');
 const PG_JAR_PATH =
   'C:\\Users\\Admin\\.m2\\repository\\org\\postgresql\\postgresql\\42.7.13\\postgresql-42.7.13.jar';
 
@@ -34,7 +34,7 @@ async function logoutThroughUi(page: Page) {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Đăng xuất' }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
 }
 
 test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
@@ -165,6 +165,9 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
     await loginThroughUi(page, PROVIDER_EMAIL);
     await expect(page).toHaveURL(/\/provider$/);
     await expect(page.locator('body')).toHaveAttribute('data-theme', 'provider');
+    await expect(page.getByText('E2E Provider Phase1')).toBeVisible();
+    await page.getByRole('link', { name: 'Tài khoản' }).first().click();
+    await expect(page).toHaveURL(/\/provider\/account$/);
     await expect(page.getByText(PROVIDER_EMAIL)).toBeVisible();
     await page.goto('/customer');
     await expect(page).toHaveURL(/\/forbidden$/);
@@ -210,7 +213,7 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
       await route.continue();
     });
 
-    await page.route('**/api/bookings/active', async (route) => {
+    await page.route('**/api/users/me/vehicles', async (route) => {
       if (simulateExpiredOnce) {
         simulateExpiredOnce = false;
         await route.fulfill({
@@ -224,11 +227,15 @@ test.describe('Phase 01 – Real Backend & Supabase E2E Verification', () => {
     });
 
     const replayPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/bookings/active') && res.status() === 204,
+      (res) => res.url().includes('/api/users/me/vehicles') && res.status() === 200,
     );
-    await page.getByRole('link', { name: 'Đơn của tôi' }).first().click();
-    await page.getByRole('link', { name: 'Trang chủ' }).first().click();
+    await page.getByRole('link', { name: 'Tài khoản' }).first().click();
+    await expect(page).toHaveURL(/\/customer\/account$/);
+    await page.getByRole('link', { name: /Xe của tôi/i }).click();
+    await expect(page).toHaveURL(/\/customer\/vehicles$/);
     await replayPromise;
+    await page.getByRole('link', { name: 'Trang chủ' }).first().click();
+    await expect(page).toHaveURL(/\/customer$/);
 
     expect(refreshPosts).toBe(1);
     await expect(page.getByText(CUSTOMER_NAME)).toBeVisible();

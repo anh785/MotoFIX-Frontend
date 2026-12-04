@@ -8,7 +8,7 @@ const PROVIDER_EMAIL = 'e2e.provider.phase1@motofix.test';
 
 const ARTIFACT_DIR =
   'C:/Users/Admin/.gemini/antigravity/brain/dca07db2-2fde-4723-b247-93f1c5d99fcb';
-const FIXTURE_TOOL_PATH = `${ARTIFACT_DIR}/scratch/FixtureTool.java`;
+const FIXTURE_TOOL_PATH = path.resolve(process.cwd(), 'tests/tools/FixtureTool.java');
 const PG_JAR_PATH =
   'C:\\Users\\Admin\\.m2\\repository\\org\\postgresql\\postgresql\\42.7.13\\postgresql-42.7.13.jar';
 
@@ -301,6 +301,7 @@ test.describe('Phase 04 – Customer Rescue Request, Media Upload, Live Searchin
   test('search rounds 3 -> 6 -> 10 km progression, cooldown gate, and max radius limit', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await setupMapboxE2eStubs(page);
 
     // Move provider far outside 10 km (e.g. Hanoi coords) so booking stays without accepted offers

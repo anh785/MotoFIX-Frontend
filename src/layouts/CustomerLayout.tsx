@@ -9,7 +9,12 @@ const CUSTOMER_NAV: NavItem[] = [
     to: '/customer/account',
     label: 'Tài khoản',
     icon: <User size={19} />,
-    matchPaths: ['/customer/profile', '/customer/vehicles', '/customer/change-password'],
+    matchPaths: [
+      '/customer/profile',
+      '/customer/vehicles',
+      '/customer/provider-register',
+      '/customer/change-password',
+    ],
   },
 ];
 
@@ -19,6 +24,7 @@ const CUSTOMER_PAGE_TITLES: Record<string, string> = {
   '/customer/account': 'Tài khoản',
   '/customer/profile': 'Thông tin cá nhân',
   '/customer/vehicles': 'Xe của tôi',
+  '/customer/provider-register': 'Đăng ký làm thợ',
   '/customer/change-password': 'Đổi mật khẩu',
 };
 

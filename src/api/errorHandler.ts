@@ -62,6 +62,12 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
   'Only image or video files are allowed': 'Tệp tải lên không hợp lệ.',
   'File is empty': 'Tệp tải lên đang trống.',
   'File is too large (max 5 MB)': 'Dung lượng ảnh vượt quá giới hạn tối đa 5 MB.',
+  'Profile already existed': 'Bạn đã đăng ký hồ sơ thợ sửa xe trước đó.',
+  'Offer has already been responded to or has expired':
+    'Yêu cầu này đã được phản hồi trước đó hoặc đã hết hạn.',
+  'Offer has expired': 'Yêu cầu cứu hộ đã hết hiệu lực.',
+  'Booking is no longer accepting offers': 'Đơn cứu hộ này không còn tiếp nhận phản hồi mới.',
+  'User not yet a provider': 'Tài khoản của bạn chưa có hồ sơ thợ sửa xe.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {
