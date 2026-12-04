@@ -44,6 +44,21 @@ const CustomerBookingsPage = lazy(() =>
     default: m.CustomerBookingsPage,
   })),
 );
+const RescueLocationPage = lazy(() =>
+  import('@/features/bookings/pages/RescueLocationPage').then((m) => ({
+    default: m.RescueLocationPage,
+  })),
+);
+const RescueDetailsPage = lazy(() =>
+  import('@/features/bookings/pages/RescueDetailsPage').then((m) => ({
+    default: m.RescueDetailsPage,
+  })),
+);
+const BookingSearchingPage = lazy(() =>
+  import('@/features/bookings/pages/BookingSearchingPage').then((m) => ({
+    default: m.BookingSearchingPage,
+  })),
+);
 const ProfilePage = lazy(() =>
   import('@/features/profile/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
@@ -79,6 +94,10 @@ export function AppRoutes() {
           <Route path="/forbidden" element={<ForbiddenPage />} />
 
           <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>
+            <Route path="/customer/rescue" element={<RescueLocationPage />} />
+            <Route path="/customer/rescue/details" element={<RescueDetailsPage />} />
+            <Route path="/customer/bookings/:bookingId" element={<BookingSearchingPage />} />
+
             <Route path="/customer" element={<CustomerLayout />}>
               <Route index element={<CustomerHomePage />} />
               <Route path="bookings" element={<CustomerBookingsPage />} />

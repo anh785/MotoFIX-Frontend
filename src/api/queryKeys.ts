@@ -15,5 +15,9 @@ export const queryKeys = {
     all: ['bookings'] as const,
     active: (userId: string | undefined, role: UserRole | null) =>
       ['bookings', 'active', userId ?? 'anonymous', role ?? 'none'] as const,
+    detail: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
+      ['bookings', 'detail', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
+    offers: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
+      ['bookings', 'offers', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
   },
 } as const;

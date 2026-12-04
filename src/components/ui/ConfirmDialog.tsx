@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react';
 import { Button } from './Button';
 import { Modal } from './Modal';
 
@@ -9,6 +10,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'primary' | 'danger';
   loading?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   cancelLabel = 'Hủy',
   variant = 'primary',
   loading = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -42,6 +45,7 @@ export function ConfirmDialog({
       }
     >
       <p>{description}</p>
+      {children}
     </Modal>
   );
 }

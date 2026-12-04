@@ -15,6 +15,8 @@ export type BookingStatus =
 
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER';
 
+export type OfferStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+
 export interface ActiveBooking {
   id: string;
   status: BookingStatus;
@@ -41,6 +43,78 @@ export interface ActiveBooking {
   lastSearchAt: string | null;
   nextSearchAvailableAt: string | null;
   canSearchAgain: boolean | null;
+}
+
+export interface CreateBookingPayload {
+  problemDescription: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  vehicleBrand: string;
+  vehicleModel: string;
+  vehicleLicensePlate?: string;
+  media?: UploadedMedia[];
+}
+
+export interface BookingOfferSummary {
+  id: string;
+  offerId: string;
+  bookingId: string;
+  status: OfferStatus;
+  estimatedMin: number | null;
+  estimatedMax: number | null;
+  estimatedArrivalMinutes: number | null;
+  note: string | null;
+  distanceM: number | null;
+  routeDurationSeconds: number | null;
+  createdAt: string;
+  expiresAt: string | null;
+  providerId: string;
+  businessName: string | null;
+  fullName: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  ratingAvg: number | null;
+  ratingCount: number;
+  baseLat: number | null;
+  baseLng: number | null;
+}
+
+export interface SearchRoundResponse {
+  round: number;
+  radiusKm: number;
+  candidatesCount: number | null;
+  totalProviders: number | null;
+  message: string;
+  searchRound: number;
+  searchRadiusKm: number;
+  lastSearchAt: string | null;
+  nextSearchAvailableAt: string | null;
+  canSearchAgain: boolean;
+}
+
+export type BookingSyncEventType =
+  | 'OFFER_NEW'
+  | 'OFFER_REFRESHED'
+  | 'OFFER_ACCEPTED'
+  | 'OFFER_DECLINED'
+  | 'OFFER_EXPIRED'
+  | 'SEARCH_ROUND_UPDATED'
+  | 'PROVIDER_SELECTED'
+  | 'BOOKING_STATUS_CHANGED'
+  | 'BOOKING_CANCELLED';
+
+export interface BookingSyncEvent {
+  eventId: string;
+  eventType: BookingSyncEventType | string;
+  bookingId: string;
+  offerId?: string | null;
+  status?: BookingStatus | null;
+  statusOrder?: number | null;
+  timestamp?: string;
+  message?: string | null;
+  data?: unknown;
+  snapshotUrl?: string | null;
 }
 
 export const BOOKING_STATUS_META: Record<BookingStatus, { label: string; tone: BadgeTone }> = {

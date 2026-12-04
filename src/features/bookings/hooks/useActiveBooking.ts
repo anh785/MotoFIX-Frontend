@@ -1,10 +1,11 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { useWebSocketSubscription } from '@/hooks/useWebSocket';
 import { useAuthStore } from '@/stores/authStore';
 import { resolveActiveRole } from '@/utils/roles';
 import { getActiveBookingApi } from '../api/bookingApi';
+import { subscribeBookingSync } from '../services/bookingTabSync';
 
 export function useActiveBooking() {
   const status = useAuthStore((state) => state.status);
@@ -22,7 +23,7 @@ export function useActiveBooking() {
 }
 
 /**
- * Keeps the active booking query synced with real-time STOMP updates on /topic/bookings/{bookingId}.
+ * Keeps active booking query synced with real-time STOMP updates and cross-tab actions.
  */
 export function useActiveBookingSync(bookingId?: string | null): void {
   const queryClient = useQueryClient();
@@ -40,4 +41,12 @@ export function useActiveBookingSync(bookingId?: string | null): void {
     handleSyncEvent,
     Boolean(bookingId),
   );
+
+  useEffect(() => {
+    return subscribeBookingSync(() => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.active(user?.id, activeRole),
+      });
+    });
+  }, [queryClient, user?.id, activeRole]);
 }

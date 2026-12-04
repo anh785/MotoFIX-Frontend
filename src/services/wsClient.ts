@@ -29,6 +29,24 @@ function resolveBrokerUrl(): string {
   return `${protocol}//${window.location.host}${path}`;
 }
 
+const BACKOFF_STEPS_MS = [1000, 2000, 4000, 8000, 15000] as const;
+
+function isJwtExpiredOrExpiringSoon(token: string, bufferSeconds = 10): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
+      return false;
+    }
+    return payload.exp * 1000 <= Date.now() + bufferSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
 class MotoFixWsClient {
   private client: Client | null = null;
   private status: WsConnectionStatus = 'idle';
@@ -39,11 +57,17 @@ class MotoFixWsClient {
   private wasDropped = false;
   private authFailureDetected = false;
   private recoveryAttempted = false;
+  private reconnectAttempt = 0;
   private authRecoveryHandler: (() => Promise<string | null>) | null = null;
   private lifecycleChain: Promise<void> = Promise.resolve();
 
   getStatus(): WsConnectionStatus {
     return this.status;
+  }
+
+  getCurrentReconnectDelayMs(): number {
+    const idx = Math.min(this.reconnectAttempt, BACKOFF_STEPS_MS.length - 1);
+    return BACKOFF_STEPS_MS[idx];
   }
 
   registerAuthRecovery(handler: () => Promise<string | null>): void {
@@ -76,12 +100,15 @@ class MotoFixWsClient {
   private createStompClient(): Client {
     const client = new Client({
       brokerURL: resolveBrokerUrl(),
-      reconnectDelay: 3000,
+      reconnectDelay: BACKOFF_STEPS_MS[0],
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       beforeConnect: async () => {
         let token = useAuthStore.getState().accessToken;
-        if (this.authFailureDetected && this.authRecoveryHandler) {
+        const needsRefresh =
+          Boolean(token) && (this.authFailureDetected || isJwtExpiredOrExpiringSoon(token!));
+
+        if (needsRefresh && this.authRecoveryHandler) {
           if (this.recoveryAttempted) {
             await client.deactivate();
             this.setStatus('disconnected');
@@ -108,6 +135,8 @@ class MotoFixWsClient {
         this.wasDropped = false;
         this.authFailureDetected = false;
         this.recoveryAttempted = false;
+        this.reconnectAttempt = 0;
+        client.reconnectDelay = BACKOFF_STEPS_MS[0];
         this.setStatus('connected');
         this.resubscribeAll();
 
@@ -138,6 +167,8 @@ class MotoFixWsClient {
           if (this.hasConnectedOnce) {
             this.wasDropped = true;
           }
+          this.reconnectAttempt = Math.min(this.reconnectAttempt + 1, BACKOFF_STEPS_MS.length - 1);
+          client.reconnectDelay = this.getCurrentReconnectDelayMs();
           this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
         } else {
           this.setStatus('disconnected');
@@ -194,6 +225,7 @@ class MotoFixWsClient {
       this.wasDropped = false;
       this.authFailureDetected = false;
       this.recoveryAttempted = false;
+      this.reconnectAttempt = 0;
 
       if (this.client) {
         const current = this.client;

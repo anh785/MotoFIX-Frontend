@@ -19,6 +19,7 @@ import { Badge, Button, Card, ErrorState, Modal, Skeleton } from '@/components/u
 import { OFFICIAL_CONTACT } from '@/config/contact';
 import { useCurrentUserProfile } from '@/features/auth/hooks/useCurrentUserProfile';
 import { useActiveBooking, useActiveBookingSync } from '@/features/bookings/hooks/useActiveBooking';
+import { useRescueDraftStore } from '@/features/bookings/stores/rescueDraftStore';
 import { useAuthStore } from '@/stores/authStore';
 import { BOOKING_STATUS_META } from '@/types/booking';
 import {
@@ -49,7 +50,7 @@ export function CustomerHomePage() {
 
   useActiveBookingSync(activeBooking?.id);
 
-  const [selectedIssue, setSelectedIssue] = useState<CommonIssuePreset | null>(null);
+  const setProblemDescription = useRescueDraftStore((state) => state.setProblemDescription);
   const [supportOpen, setSupportOpen] = useState(false);
 
   const fullName = profile?.fullName || sessionUser?.fullName || 'bạn';
@@ -62,13 +63,8 @@ export function CustomerHomePage() {
       navigate('/customer/bookings');
       return;
     }
-    setSelectedIssue({
-      id: 'flat-tire',
-      title: 'Tạo yêu cầu cứu hộ',
-      description: 'Tính năng đặt đơn cứu hộ trực tiếp trên bản đồ đang được hoàn thiện.',
-      presetText:
-        'Bạn có thể quản lý sẵn thông tin xe tại mục Xe của tôi để điền nhanh khi đặt cứu hộ.',
-    });
+    setProblemDescription('');
+    navigate('/customer/rescue');
   };
 
   const handleIssueClick = (issue: CommonIssuePreset) => {
@@ -76,7 +72,8 @@ export function CustomerHomePage() {
       navigate('/customer/bookings');
       return;
     }
-    setSelectedIssue(issue);
+    setProblemDescription(issue.presetText);
+    navigate('/customer/rescue');
   };
 
   return (
@@ -256,30 +253,6 @@ export function CustomerHomePage() {
           Liên hệ hỗ trợ
         </Button>
       </section>
-
-      <Modal
-        open={Boolean(selectedIssue)}
-        onClose={() => setSelectedIssue(null)}
-        title={selectedIssue?.title ?? 'Thông tin sự cố'}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setSelectedIssue(null)}>
-              Đóng
-            </Button>
-            <Button
-              leftIcon={<ArrowRight size={15} />}
-              onClick={() => {
-                setSelectedIssue(null);
-                navigate('/customer/vehicles');
-              }}
-            >
-              Quản lý xe của tôi
-            </Button>
-          </>
-        }
-      >
-        <p>{selectedIssue?.presetText}</p>
-      </Modal>
 
       <Modal
         open={supportOpen}

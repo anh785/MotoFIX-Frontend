@@ -4,27 +4,35 @@ import { useAuthStore } from '@/stores/authStore';
 const mockActivate = vi.fn();
 const mockDeactivate = vi.fn().mockResolvedValue(undefined);
 const mockSubscribe = vi.fn(() => ({ unsubscribe: vi.fn() }));
+let lastClientConfig: Record<string, unknown> | null = null;
+let lastClientInstance: Record<string, unknown> | null = null;
 
 vi.mock('@stomp/stompjs', () => {
   return {
-    Client: vi.fn().mockImplementation((config: Record<string, unknown>) => ({
-      active: false,
-      connected: false,
-      connectHeaders: {},
-      activate: function (this: { active: boolean; connected: boolean }) {
-        this.active = true;
-        this.connected = true;
-        mockActivate();
-        const onConnect = config.onConnect as (() => void) | undefined;
-        onConnect?.();
-      },
-      deactivate: async function (this: { active: boolean; connected: boolean }) {
-        this.active = false;
-        this.connected = false;
-        await mockDeactivate();
-      },
-      subscribe: mockSubscribe,
-    })),
+    Client: vi.fn().mockImplementation((config: Record<string, unknown>) => {
+      lastClientConfig = config;
+      const instance: Record<string, unknown> = {
+        active: false,
+        connected: false,
+        connectHeaders: {},
+        reconnectDelay: config.reconnectDelay,
+        activate: function (this: { active: boolean; connected: boolean }) {
+          this.active = true;
+          this.connected = true;
+          mockActivate();
+          const onConnect = config.onConnect as (() => void) | undefined;
+          onConnect?.();
+        },
+        deactivate: async function (this: { active: boolean; connected: boolean }) {
+          this.active = false;
+          this.connected = false;
+          await mockDeactivate();
+        },
+        subscribe: mockSubscribe,
+      };
+      lastClientInstance = instance;
+      return instance;
+    }),
   };
 });
 
@@ -111,6 +119,84 @@ describe('wsClient', () => {
     expect(mockDeactivate).toHaveBeenCalled();
     expect(mockActivate).toHaveBeenCalledTimes(2);
     expect(wsClient.getActiveDestinationCount()).toBe(0);
+    expect(wsClient.getStatus()).toBe('connected');
+  });
+
+  it('applies exponential reconnect backoff on drops and recovers expired JWT via registered handler', async () => {
+    const { wsClient } = await import('@/services/wsClient');
+    const recoverySpy = vi.fn().mockResolvedValue('jwt-refreshed');
+    wsClient.registerAuthRecovery(recoverySpy);
+
+    useAuthStore.getState().setSession('jwt-old', {
+      id: 'u-1',
+      fullName: 'User',
+      email: 'u@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    wsClient.connect();
+    expect(wsClient.getCurrentReconnectDelayMs()).toBe(1000);
+
+    const onClose = lastClientConfig?.onWebSocketClose as ((e?: unknown) => void) | undefined;
+    const onStompError = lastClientConfig?.onStompError as
+      ((frame: { headers: Record<string, string> }) => void) | undefined;
+    const beforeConnect = lastClientConfig?.beforeConnect as (() => Promise<void>) | undefined;
+    const onConnect = lastClientConfig?.onConnect as (() => void) | undefined;
+
+    onClose?.({ code: 1006, reason: 'network drop' });
+    expect(wsClient.getStatus()).toBe('reconnecting');
+    expect(wsClient.getCurrentReconnectDelayMs()).toBe(2000);
+
+    onStompError?.({ headers: { message: 'JWT expired' } });
+    await beforeConnect?.();
+    expect(recoverySpy).toHaveBeenCalledTimes(1);
+    expect((lastClientInstance?.connectHeaders as Record<string, string>)?.Authorization).toBe(
+      'Bearer jwt-refreshed',
+    );
+
+    onConnect?.();
+    expect(wsClient.getCurrentReconnectDelayMs()).toBe(1000);
+    expect(wsClient.getStatus()).toBe('connected');
+  });
+
+  it('proactively refreshes naturally expired JWT on network reconnect even without 1008 close', async () => {
+    const { wsClient } = await import('@/services/wsClient');
+    const recoverySpy = vi.fn().mockResolvedValue('jwt-fresh-after-expiry');
+    wsClient.registerAuthRecovery(recoverySpy);
+
+    const expiredExp = Math.floor(Date.now() / 1000) - 30;
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = btoa(JSON.stringify({ sub: 'u-1', exp: expiredExp }));
+    const expiredJwt = `${header}.${payload}.sig`;
+
+    useAuthStore.getState().setSession(expiredJwt, {
+      id: 'u-1',
+      fullName: 'User',
+      email: 'u@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    wsClient.connect();
+    wsClient.subscribe('/topic/bookings/b-1', () => {});
+
+    const onClose = lastClientConfig?.onWebSocketClose as ((e?: unknown) => void) | undefined;
+    const beforeConnect = lastClientConfig?.beforeConnect as (() => Promise<void>) | undefined;
+    const onConnect = lastClientConfig?.onConnect as (() => void) | undefined;
+
+    onClose?.({ code: 1006, reason: '' });
+    await beforeConnect?.();
+
+    expect(recoverySpy).toHaveBeenCalledTimes(1);
+    expect((lastClientInstance?.connectHeaders as Record<string, string>)?.Authorization).toBe(
+      'Bearer jwt-fresh-after-expiry',
+    );
+
+    onConnect?.();
+    expect(wsClient.getActiveDestinationCount()).toBe(1);
     expect(wsClient.getStatus()).toBe('connected');
   });
 });

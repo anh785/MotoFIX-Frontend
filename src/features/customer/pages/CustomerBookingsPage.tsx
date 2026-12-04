@@ -109,9 +109,9 @@ export function CustomerBookingsPage() {
             <Button
               className={styles.emptyBtn}
               rightIcon={<ArrowRight size={16} />}
-              onClick={() => navigate('/customer')}
+              onClick={() => navigate('/customer/rescue')}
             >
-              Về trang chủ
+              Yêu cầu cứu hộ
             </Button>
           </div>
         ) : (
@@ -148,14 +148,35 @@ export function CustomerBookingsPage() {
               </div>
             </div>
 
-            <Button
-              fullWidth
-              leftIcon={<RefreshCw size={16} />}
-              loading={isFetching}
-              onClick={() => void refetch()}
-            >
-              Cập nhật trạng thái
-            </Button>
+            {activeBooking.status === 'SEARCHING' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Button
+                  fullWidth
+                  rightIcon={<ArrowRight size={16} />}
+                  onClick={() => navigate(`/customer/bookings/${activeBooking.id}`)}
+                >
+                  Xem màn hình tìm thợ
+                </Button>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  leftIcon={<RefreshCw size={16} />}
+                  loading={isFetching}
+                  onClick={() => void refetch()}
+                >
+                  Cập nhật trạng thái
+                </Button>
+              </div>
+            ) : (
+              <Button
+                fullWidth
+                leftIcon={<RefreshCw size={16} />}
+                loading={isFetching}
+                onClick={() => void refetch()}
+              >
+                Cập nhật trạng thái
+              </Button>
+            )}
           </article>
         )}
       </div>
