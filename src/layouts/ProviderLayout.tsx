@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ClipboardList, Home, User, Wallet } from 'lucide-react';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { useActiveBooking, useActiveBookingSync } from '@/features/bookings/hooks/useActiveBooking';
+import { useRealtimeNotifications } from '@/features/notifications/hooks/useRealtimeNotifications';
 import { useProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { useProviderRealtimeSync } from '@/features/provider/hooks/useProviderRealtimeSync';
 import { providerLocationService } from '@/features/provider/services/providerLocationService';
@@ -43,6 +44,7 @@ export function ProviderLayout() {
 
   useProviderRealtimeSync(providerProfile?.id);
   useActiveBookingSync(activeBooking?.id);
+  useRealtimeNotifications({ booking: activeBooking });
 
   const isTrackingForActiveJob =
     isProviderSelectedStatus(activeBooking?.status) ||

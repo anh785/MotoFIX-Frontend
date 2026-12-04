@@ -14,6 +14,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Button, Card, ConfirmDialog, ErrorState, Modal, Skeleton } from '@/components/ui';
+import { FlowChatWidget } from '@/features/chat/components/FlowChatWidget';
 import { BookingFlowHeader } from '@/features/bookings/components/BookingFlowHeader';
 import { BookingTrackingPanel } from '@/features/bookings/components/BookingTrackingPanel';
 import { QuoteCard } from '@/features/bookings/components/QuoteCard';
@@ -761,6 +762,8 @@ export function ProviderJobDetailPage() {
           />
         </div>
       </ConfirmDialog>
+
+      <FlowChatWidget booking={booking} role="PROVIDER" />
     </div>
   );
 }

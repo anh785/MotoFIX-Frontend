@@ -6,6 +6,7 @@ import { notifyApiError } from '@/api/errorHandler';
 import { Avatar, Badge, BrandLogo, Button, ConfirmDialog, type BrandTheme } from '@/components/ui';
 import { useCurrentUserProfile } from '@/features/auth/hooks/useCurrentUserProfile';
 import { performLogout } from '@/features/auth/services/sessionManager';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
@@ -161,6 +162,7 @@ export function AppShell({
           </div>
 
           <div className={styles.topRight}>
+            <NotificationBell />
             <Link to={accountPath} className={styles.userChip} aria-label="Mở trang tài khoản">
               <div className={styles.userMeta}>
                 <span className={styles.userName}>{displayName}</span>

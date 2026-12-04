@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Card, ErrorState, Skeleton } from '@/components/ui';
+import { useRealtimeNotifications } from '@/features/notifications/hooks/useRealtimeNotifications';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import { useBookingDetail, useBookingRealtimeSync } from '../hooks/useBookingFlow';
 import { BookingSearchingPage } from './BookingSearchingPage';
@@ -16,6 +17,8 @@ export function CustomerBookingPage() {
     error,
     refetch,
   } = useBookingDetail(bookingId, shouldPollFallback);
+
+  useRealtimeNotifications({ booking });
 
   if (isLoading) {
     return (

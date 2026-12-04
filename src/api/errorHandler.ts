@@ -97,6 +97,19 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
     'Không có báo giá phát sinh đang chờ để hủy bỏ.',
   'Booking not found': 'Không tìm thấy đơn cứu hộ.',
   'Quote not found': 'Không tìm thấy báo giá.',
+  'Vui lòng đăng nhập để gửi tin nhắn': 'Vui lòng đăng nhập để gửi tin nhắn.',
+  'Vui lòng đăng nhập để xem lịch sử trò chuyện': 'Vui lòng đăng nhập để xem lịch sử trò chuyện.',
+  'Bạn không có quyền tham gia trò chuyện trong đơn này':
+    'Bạn không có quyền tham gia trò chuyện trong đơn này.',
+  'Bạn không có quyền xem lịch sử trò chuyện của đơn này':
+    'Bạn không có quyền xem lịch sử trò chuyện của đơn này.',
+  'Chưa thể trò chuyện khi đơn đang ở trạng thái tìm thợ. Khách hàng cần chọn thợ trước.':
+    'Chưa thể trò chuyện khi đơn đang ở trạng thái tìm thợ. Khách hàng cần chọn thợ trước.',
+  'Cuộc trò chuyện chưa được mở khi đơn đang ở trạng thái tìm thợ':
+    'Cuộc trò chuyện chưa được mở khi đơn đang ở trạng thái tìm thợ.',
+  'Nội dung tin nhắn không được để trống': 'Nội dung tin nhắn không được để trống.',
+  'Nội dung tin nhắn không được vượt quá 1000 ký tự':
+    'Nội dung tin nhắn không được vượt quá 1.000 ký tự.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {

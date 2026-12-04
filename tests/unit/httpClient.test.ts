@@ -241,4 +241,41 @@ describe('httpClient', () => {
     expect(onTokenRefreshed).toHaveBeenCalledWith('recovered-token');
     expect(res.data).toEqual({ endpoint: '/users/me' });
   });
+
+  it('does not retry /auth/refresh or clear session on network timeout (status 0)', async () => {
+    useAuthStore.getState().setSession('expired-token', {
+      id: 'u-1',
+      fullName: 'Test',
+      email: 'test@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    const onSessionInvalidated = vi.fn();
+    registerHttpSessionCallbacks({ onSessionInvalidated });
+
+    let refreshCount = 0;
+    const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/auth/refresh') {
+        refreshCount += 1;
+        throw new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED', config);
+      }
+
+      throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: new AxiosHeaders(),
+        config,
+        data: { status: 401, message: 'Unauthorized' },
+      });
+    };
+
+    httpClient.defaults.adapter = mockAdapter;
+
+    await expect(httpClient.get('/users/me')).rejects.toMatchObject({ status: 401 });
+    expect(refreshCount).toBe(1);
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(onSessionInvalidated).not.toHaveBeenCalled();
+  });
 });

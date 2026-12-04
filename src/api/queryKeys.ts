@@ -49,6 +49,8 @@ export const queryKeys = {
       ] as const,
     route: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
       ['bookings', 'route', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
+    messages: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
+      ['bookings', 'messages', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
   },
   provider: {
     all: ['provider'] as const,

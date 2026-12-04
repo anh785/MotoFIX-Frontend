@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
 import { Button, ConfirmDialog, ErrorState, Skeleton } from '@/components/ui';
+import { FlowChatWidget } from '@/features/chat/components/FlowChatWidget';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import { isProviderSelectedStatus, type ActiveBooking, type QuoteResponse } from '@/types/booking';
@@ -445,6 +446,8 @@ export function CustomerBookingDetailPage({
           />
         </div>
       </ConfirmDialog>
+
+      <FlowChatWidget booking={booking} role="CUSTOMER" />
     </FlowLayout>
   );
 }

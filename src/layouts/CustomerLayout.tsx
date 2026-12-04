@@ -1,5 +1,6 @@
 import { ClipboardList, Home, User } from 'lucide-react';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { useRealtimeNotifications } from '@/features/notifications/hooks/useRealtimeNotifications';
 import { AppShell, type NavItem } from './AppShell';
 
 const CUSTOMER_NAV: NavItem[] = [
@@ -29,6 +30,8 @@ const CUSTOMER_PAGE_TITLES: Record<string, string> = {
 };
 
 export function CustomerLayout() {
+  useRealtimeNotifications();
+
   return (
     <AppShell
       theme="customer"

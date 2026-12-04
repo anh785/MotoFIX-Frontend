@@ -3,6 +3,8 @@ import { ApiError, normalizeApiError } from '@/api/errorHandler';
 import { refreshSessionSingleFlight, registerHttpSessionCallbacks } from '@/api/httpClient';
 import { clearPrivateQueryCache } from '@/api/queryClient';
 import { useRescueDraftStore } from '@/features/bookings/stores/rescueDraftStore';
+import { useChatStore } from '@/features/chat/services/chatStore';
+import { useNotificationStore } from '@/features/notifications/store/notificationStore';
 import { providerLocationService } from '@/features/provider/services/providerLocationService';
 import { wsClient } from '@/services/wsClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -34,6 +36,8 @@ registerHttpSessionCallbacks({
   onSessionInvalidated: () => {
     providerLocationService.resetState();
     useRescueDraftStore.getState().clearDraft();
+    useChatStore.getState().resetChatState();
+    useNotificationStore.getState().resetNotifications();
     void wsClient.disconnect();
   },
 });
@@ -64,6 +68,8 @@ function applyRemoteSessionUpdate(
   if (msg.reason === 'ROLE_SWITCH' || roleOrUserChanged) {
     providerLocationService.resetState();
     useRescueDraftStore.getState().clearDraft();
+    useChatStore.getState().resetChatState();
+    useNotificationStore.getState().resetNotifications();
     clearPrivateQueryCache();
     void wsClient.reconnectWithNewToken();
     if (msg.reason === 'ROLE_SWITCH') {
@@ -82,6 +88,8 @@ function applyRemoteSessionClear(
   const wasAuthenticated = useAuthStore.getState().status === 'authenticated';
   providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
+  useChatStore.getState().resetChatState();
+  useNotificationStore.getState().resetNotifications();
   void wsClient.disconnect();
   clearPrivateQueryCache();
   useAuthStore.getState().clearSession();
@@ -140,7 +148,7 @@ function tryHydrateFromOpenTab(): Promise<boolean> {
       settled = true;
       pendingHydrateResolve = null;
       resolve(false);
-    }, 100);
+    }, 250);
 
     pendingHydrateResolve = (hydrated: boolean) => {
       if (settled) return;
@@ -184,6 +192,11 @@ export function bootstrapSession(): Promise<boolean> {
       return true;
     }
 
+    const latestAfter = useAuthStore.getState();
+    if (latestAfter.status === 'authenticated' && latestAfter.accessToken && latestAfter.user) {
+      return true;
+    }
+
     useAuthStore.getState().clearSession();
     return false;
   })().finally(() => {
@@ -200,6 +213,8 @@ export async function performLogin(payload: LoginRequest): Promise<LoginResponse
   });
 
   clearPrivateQueryCache();
+  useChatStore.getState().resetChatState();
+  useNotificationStore.getState().resetNotifications();
   useAuthStore.getState().setSession(response.accessToken, response.user);
   wsClient.connect();
   broadcastSessionUpdated('LOGIN', response.accessToken, response.user);
@@ -223,6 +238,8 @@ export async function performLogout(): Promise<void> {
   await wsClient.disconnect();
   providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
+  useChatStore.getState().resetChatState();
+  useNotificationStore.getState().resetNotifications();
   clearPrivateQueryCache();
   useAuthStore.getState().clearSession();
   broadcastSessionCleared('LOGOUT');
@@ -233,6 +250,8 @@ export async function performChangePassword(payload: ChangePasswordRequest): Pro
   await wsClient.disconnect();
   providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
+  useChatStore.getState().resetChatState();
+  useNotificationStore.getState().resetNotifications();
   clearPrivateQueryCache();
   useAuthStore.getState().clearSession();
   broadcastSessionCleared('PASSWORD_CHANGED');
@@ -254,6 +273,8 @@ export async function performSwitchRole(targetRole: SwitchableRole): Promise<Swi
   clearPrivateQueryCache();
   providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
+  useChatStore.getState().resetChatState();
+  useNotificationStore.getState().resetNotifications();
   useAuthStore.getState().updateRoleSession(response.token, nextRole);
 
   const updatedUser = useAuthStore.getState().user;

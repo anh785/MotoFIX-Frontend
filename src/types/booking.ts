@@ -191,6 +191,7 @@ export type BookingSyncEventType =
   | 'QUOTE_ROLLBACK'
   | 'BOOKING_COMPLETED_REPAIR'
   | 'PROVIDER_LOCATION_UPDATED'
+  | 'CHAT_MESSAGE'
   | 'BOOKING_CANCELLED';
 
 export interface BookingSyncEvent {
@@ -202,6 +203,7 @@ export interface BookingSyncEvent {
   quoteVersion?: number | null;
   statusOrder?: number | null;
   timestamp?: string;
+  actorId?: string | null;
   message?: string | null;
   data?: unknown;
   snapshotUrl?: string | null;

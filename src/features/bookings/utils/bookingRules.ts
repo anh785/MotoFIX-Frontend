@@ -111,3 +111,24 @@ export function isNewerLocationSample(
 
   return true;
 }
+
+export function canReadBookingChat(
+  booking: Pick<ActiveBooking, 'status'> | null | undefined,
+): boolean {
+  if (!booking) return false;
+  return booking.status !== 'SEARCHING';
+}
+
+export function canSendBookingChat(
+  booking: Pick<ActiveBooking, 'status'> | null | undefined,
+): boolean {
+  if (!canReadBookingChat(booking)) return false;
+  return booking?.status !== 'COMPLETED' && booking?.status !== 'CANCELLED';
+}
+
+export function isBookingChatReadOnly(
+  booking: Pick<ActiveBooking, 'status'> | null | undefined,
+): boolean {
+  if (!booking) return false;
+  return booking.status === 'COMPLETED' || booking.status === 'CANCELLED';
+}

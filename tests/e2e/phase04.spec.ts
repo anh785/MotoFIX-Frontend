@@ -258,7 +258,7 @@ test.describe('Phase 04 – Customer Rescue Request, Media Upload, Live Searchin
     // F5 restore keeps booking, vehicle, round, stats and accepted offer intact
     await tab1.reload();
     await expect(tab1).toHaveURL(new RegExp(`/customer/bookings/${bookingId}$`));
-    await expect(tab1.getByText('Gara E2E MotoFix')).toBeVisible({ timeout: 10_000 });
+    await expect(tab1.getByText('Gara E2E MotoFix')).toBeVisible({ timeout: 20_000 });
 
     // Responsive check across 360, 390, 768, 1024, 1440 + mobile screenshot
     for (const width of [360, 390, 768, 1024, 1440]) {

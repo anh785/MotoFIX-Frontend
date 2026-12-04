@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import logoMarkRed from '@/assets/images/logo-mark.png';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { cn } from '@/utils/cn';
 import styles from './FlowLayout.module.css';
 
@@ -33,6 +34,8 @@ export function FlowLayout({
           <strong className={styles.flowTitle}>{title}</strong>
           <small className={styles.flowSubtitle}>{subtitle}</small>
         </div>
+
+        <NotificationBell />
 
         <Link to="/customer" className={styles.flowBrandMark} aria-label="Về trang chủ MotoFix">
           <img src={logoMarkRed} alt="MotoFix" />

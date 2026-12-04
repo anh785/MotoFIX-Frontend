@@ -119,7 +119,7 @@ async function executeRefreshCall(
         return { ok: false, reason: 'AUTH_INVALID' };
       }
 
-      if (attempt === 0 && (apiError.status === 0 || apiError.status >= 500)) {
+      if (attempt === 0 && apiError.status >= 500) {
         await delay(150);
         continue;
       }

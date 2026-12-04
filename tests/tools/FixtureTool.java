@@ -93,6 +93,9 @@ public class FixtureTool {
                 case "select-offer" -> selectOffer(c, args[1], args[2], args.length > 3 ? args[3] : null);
                 case "backdate-booking-search" -> backdateBookingSearch(c, args[1], Integer.parseInt(args[2]));
                 case "provider-accept-offer" -> providerAcceptOffer(args[1], args[2]);
+                case "seed-chat-messages" -> seedChatMessages(c, args[1], args[2], Integer.parseInt(args[3]));
+                case "set-booking-status" -> setBookingStatus(c, args[1], args[2]);
+                case "count-fixture-chat" -> countFixtureChat(c);
                 default -> throw new IllegalArgumentException("Unknown cmd: " + args[0]);
             }
         }
@@ -496,6 +499,15 @@ public class FixtureTool {
     }
 
     private static void deleteFixtureBookings(Connection conn, String email) throws Exception {
+        try (PreparedStatement psChat = conn.prepareStatement(
+            "DELETE FROM chat_messages WHERE booking_id IN (SELECT b.id FROM bookings b JOIN users u ON u.id = b.customer_id WHERE u.email = ?) " +
+            "OR sender_id IN (SELECT id FROM users WHERE email = ?)"
+        )) {
+            String normalized = email.trim().toLowerCase();
+            psChat.setString(1, normalized);
+            psChat.setString(2, normalized);
+            psChat.executeUpdate();
+        }
         try (PreparedStatement psQuoteItems = conn.prepareStatement(
             "DELETE FROM repair_quote_items WHERE quote_id IN (" +
             "SELECT rq.id FROM repair_quotes rq JOIN bookings b ON b.id = rq.booking_id JOIN users u ON u.id = b.customer_id WHERE u.email = ?)"
@@ -565,6 +577,12 @@ public class FixtureTool {
     }
 
     private static void cleanup(Connection conn) throws Exception {
+        try (PreparedStatement delChat = conn.prepareStatement(
+            "DELETE FROM chat_messages WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
+            "OR sender_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')"
+        )) {
+            delChat.executeUpdate();
+        }
         try (PreparedStatement delQuoteItems = conn.prepareStatement(
             "DELETE FROM repair_quote_items WHERE quote_id IN (" +
             "SELECT rq.id FROM repair_quotes rq JOIN bookings b ON b.id = rq.booking_id WHERE b.customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test'))"
@@ -648,6 +666,53 @@ public class FixtureTool {
                 .build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             System.out.println(bucket + "/" + cleanPath + " -> HTTP " + res.statusCode());
+        }
+    }
+
+    private static void seedChatMessages(Connection conn, String bookingId, String senderEmail, int count) throws Exception {
+        if (!senderEmail.trim().toLowerCase().startsWith("e2e.")) {
+            throw new IllegalArgumentException("Refusing to seed non-fixture user: " + senderEmail);
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO chat_messages(id, booking_id, sender_id, message, created_at) " +
+            "SELECT gen_random_uuid(), b.id, s.id, 'Seed message #' || g.n, now() - (((? - g.n) + 30) * interval '1 second') " +
+            "FROM bookings b " +
+            "JOIN users c ON c.id = b.customer_id " +
+            "JOIN users s ON lower(s.email) = ? " +
+            "CROSS JOIN generate_series(1, ?) AS g(n) " +
+            "WHERE b.id = ?::uuid AND c.email LIKE 'e2e.%@motofix.test'"
+        )) {
+            String email = senderEmail.trim().toLowerCase();
+            ps.setInt(1, count);
+            ps.setString(2, email);
+            ps.setInt(3, count);
+            ps.setString(4, bookingId);
+            ps.executeUpdate();
+            System.out.println("Seeded " + count + " chat messages for fixture booking " + bookingId);
+        }
+    }
+
+    private static void setBookingStatus(Connection conn, String bookingId, String status) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "UPDATE bookings SET status = ?, completed_at = CASE WHEN ? = 'COMPLETED' THEN now() ELSE completed_at END, updated_at = now() " +
+            "WHERE id = ?::uuid AND customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')"
+        )) {
+            ps.setString(1, status);
+            ps.setString(2, status);
+            ps.setString(3, bookingId);
+            int updated = ps.executeUpdate();
+            System.out.println("Updated fixture booking " + bookingId + " to " + status + " (rows=" + updated + ")");
+        }
+    }
+
+    private static void countFixtureChat(Connection conn) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "SELECT count(*) FROM chat_messages WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
+            "OR sender_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')"
+        ); ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                System.out.println(rs.getLong(1));
+            }
         }
     }
 }
