@@ -54,9 +54,14 @@ const RescueDetailsPage = lazy(() =>
     default: m.RescueDetailsPage,
   })),
 );
-const BookingSearchingPage = lazy(() =>
-  import('@/features/bookings/pages/BookingSearchingPage').then((m) => ({
-    default: m.BookingSearchingPage,
+const CustomerBookingPage = lazy(() =>
+  import('@/features/bookings/pages/CustomerBookingPage').then((m) => ({
+    default: m.CustomerBookingPage,
+  })),
+);
+const ProviderJobDetailPage = lazy(() =>
+  import('@/features/provider/pages/ProviderJobDetailPage').then((m) => ({
+    default: m.ProviderJobDetailPage,
   })),
 );
 const ProfilePage = lazy(() =>
@@ -121,7 +126,7 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={['CUSTOMER']} />}>
             <Route path="/customer/rescue" element={<RescueLocationPage />} />
             <Route path="/customer/rescue/details" element={<RescueDetailsPage />} />
-            <Route path="/customer/bookings/:bookingId" element={<BookingSearchingPage />} />
+            <Route path="/customer/bookings/:bookingId" element={<CustomerBookingPage />} />
 
             <Route path="/customer" element={<CustomerLayout />}>
               <Route index element={<CustomerHomePage />} />
@@ -144,6 +149,7 @@ export function AppRoutes() {
                 element={<ProviderOfferDetailPage mode="accepted" />}
               />
               <Route path="bookings" element={<ProviderBookingsPage />} />
+              <Route path="bookings/:bookingId" element={<ProviderJobDetailPage />} />
               <Route path="revenue" element={<ProviderRevenuePage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="provider-profile" element={<ProviderProfilePage />} />

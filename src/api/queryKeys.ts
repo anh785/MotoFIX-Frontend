@@ -19,6 +19,36 @@ export const queryKeys = {
       ['bookings', 'detail', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
     offers: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
       ['bookings', 'offers', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
+    quotes: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
+      ['bookings', 'quotes', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
+    quoteDetail: (
+      userId: string | undefined,
+      role: UserRole | null,
+      bookingId: string | undefined,
+      quoteId: string | undefined,
+    ) =>
+      [
+        'bookings',
+        'quote-detail',
+        userId ?? 'anonymous',
+        role ?? 'none',
+        bookingId ?? 'none',
+        quoteId ?? 'none',
+      ] as const,
+    providerLocation: (
+      userId: string | undefined,
+      role: UserRole | null,
+      bookingId: string | undefined,
+    ) =>
+      [
+        'bookings',
+        'provider-location',
+        userId ?? 'anonymous',
+        role ?? 'none',
+        bookingId ?? 'none',
+      ] as const,
+    route: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
+      ['bookings', 'route', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
   },
   provider: {
     all: ['provider'] as const,

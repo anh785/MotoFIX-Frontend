@@ -38,6 +38,10 @@ async function logoutThroughUi(page: Page) {
 }
 
 test.describe('Phase 03 – Customer Home, Profile/Avatar, Vehicles & Active Booking E2E', () => {
+  test.beforeEach(() => {
+    runFixtureCmd('delete-fixture-bookings', CUSTOMER_EMAIL);
+  });
+
   test('customer home displays real greeting, handles 204 vs 200 active booking, and handles API errors', async ({
     page,
   }) => {
@@ -61,9 +65,9 @@ test.describe('Phase 03 – Customer Home, Profile/Avatar, Vehicles & Active Boo
     await expect(page.getByRole('button', { name: 'Theo dõi đơn cứu hộ' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Yêu cầu cứu hộ' })).toHaveCount(0);
 
-    // Navigate to /customer/bookings and view active booking
+    // Navigate directly to active booking detail/searching page
     await page.getByRole('button', { name: 'Theo dõi đơn cứu hộ' }).first().click();
-    await expect(page).toHaveURL(/\/customer\/bookings$/);
+    await expect(page).toHaveURL(/\/customer\/bookings\/[a-f0-9-]+$/i);
     await expect(page.getByText('E2E active booking guard test')).toBeVisible();
 
     // Cleanup active booking -> returns to 204 state

@@ -496,6 +496,19 @@ public class FixtureTool {
     }
 
     private static void deleteFixtureBookings(Connection conn, String email) throws Exception {
+        try (PreparedStatement psQuoteItems = conn.prepareStatement(
+            "DELETE FROM repair_quote_items WHERE quote_id IN (" +
+            "SELECT rq.id FROM repair_quotes rq JOIN bookings b ON b.id = rq.booking_id JOIN users u ON u.id = b.customer_id WHERE u.email = ?)"
+        )) {
+            psQuoteItems.setString(1, email.trim().toLowerCase());
+            psQuoteItems.executeUpdate();
+        }
+        try (PreparedStatement psQuotes = conn.prepareStatement(
+            "DELETE FROM repair_quotes WHERE booking_id IN (SELECT b.id FROM bookings b JOIN users u ON u.id = b.customer_id WHERE u.email = ?)"
+        )) {
+            psQuotes.setString(1, email.trim().toLowerCase());
+            psQuotes.executeUpdate();
+        }
         try (PreparedStatement psOffers = conn.prepareStatement(
             "DELETE FROM booking_offers WHERE booking_id IN (SELECT b.id FROM bookings b JOIN users u ON u.id = b.customer_id WHERE u.email = ?)"
         )) {
@@ -552,6 +565,17 @@ public class FixtureTool {
     }
 
     private static void cleanup(Connection conn) throws Exception {
+        try (PreparedStatement delQuoteItems = conn.prepareStatement(
+            "DELETE FROM repair_quote_items WHERE quote_id IN (" +
+            "SELECT rq.id FROM repair_quotes rq JOIN bookings b ON b.id = rq.booking_id WHERE b.customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test'))"
+        )) {
+            delQuoteItems.executeUpdate();
+        }
+        try (PreparedStatement delQuotes = conn.prepareStatement(
+            "DELETE FROM repair_quotes WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test'))"
+        )) {
+            delQuotes.executeUpdate();
+        }
         try (PreparedStatement delOffers = conn.prepareStatement(
             "DELETE FROM booking_offers WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
             "OR provider_id IN (SELECT id FROM provider_profile WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test'))"

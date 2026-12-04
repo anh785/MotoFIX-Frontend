@@ -2,7 +2,11 @@ import { httpClient } from '@/api/httpClient';
 import type {
   ActiveBooking,
   BookingOfferSummary,
+  BookingProviderLocationResponse,
+  BookingRouteResponse,
   CreateBookingPayload,
+  CreateQuotePayload,
+  QuoteResponse,
   SearchRoundResponse,
 } from '@/types/booking';
 
@@ -42,6 +46,16 @@ export async function getBookingOffersApi(
   return response.data;
 }
 
+export async function selectBookingOfferApi(
+  bookingId: string,
+  offerId: string,
+): Promise<ActiveBooking> {
+  const response = await httpClient.post<ActiveBooking>(
+    `/bookings/${bookingId}/offers/${offerId}/select`,
+  );
+  return response.data;
+}
+
 export async function triggerSearchRoundApi(
   bookingId: string,
   expectedRound?: number | null,
@@ -53,9 +67,97 @@ export async function triggerSearchRoundApi(
   return response.data;
 }
 
+export async function confirmEnRouteApi(bookingId: string): Promise<ActiveBooking> {
+  const response = await httpClient.patch<ActiveBooking>(`/bookings/${bookingId}/en-route`);
+  return response.data;
+}
+
+export async function confirmArrivedApi(bookingId: string): Promise<ActiveBooking> {
+  const response = await httpClient.patch<ActiveBooking>(`/bookings/${bookingId}/arrived`);
+  return response.data;
+}
+
+export async function completeBookingApi(bookingId: string): Promise<ActiveBooking> {
+  const response = await httpClient.patch<ActiveBooking>(`/bookings/${bookingId}/complete`);
+  return response.data;
+}
+
 export async function cancelBookingApi(bookingId: string, reason?: string): Promise<ActiveBooking> {
   const response = await httpClient.post<ActiveBooking>(`/bookings/${bookingId}/cancel`, {
     reason: reason?.trim() || undefined,
   });
+  return response.data;
+}
+
+export async function getBookingProviderLocationApi(
+  bookingId: string,
+  signal?: AbortSignal,
+): Promise<BookingProviderLocationResponse> {
+  const response = await httpClient.get<BookingProviderLocationResponse>(
+    `/bookings/${bookingId}/provider-location`,
+    { signal },
+  );
+  return response.data;
+}
+
+export async function getBookingRouteApi(
+  bookingId: string,
+  signal?: AbortSignal,
+): Promise<BookingRouteResponse> {
+  const response = await httpClient.get<BookingRouteResponse>(`/bookings/${bookingId}/route`, {
+    signal,
+  });
+  return response.data;
+}
+
+export async function getBookingQuotesApi(
+  bookingId: string,
+  signal?: AbortSignal,
+): Promise<QuoteResponse[]> {
+  const response = await httpClient.get<QuoteResponse[]>(`/bookings/${bookingId}/quotes`, {
+    signal,
+  });
+  return response.data;
+}
+
+export async function getBookingQuoteDetailApi(
+  bookingId: string,
+  quoteId: string,
+  signal?: AbortSignal,
+): Promise<QuoteResponse> {
+  const response = await httpClient.get<QuoteResponse>(`/bookings/${bookingId}/quotes/${quoteId}`, {
+    signal,
+  });
+  return response.data;
+}
+
+export async function createInitialQuoteApi(
+  bookingId: string,
+  payload: CreateQuotePayload,
+): Promise<QuoteResponse> {
+  const response = await httpClient.post<QuoteResponse>(`/bookings/${bookingId}/quotes`, payload);
+  return response.data;
+}
+
+export async function reviseQuoteApi(
+  bookingId: string,
+  payload: CreateQuotePayload,
+): Promise<QuoteResponse> {
+  const response = await httpClient.post<QuoteResponse>(
+    `/bookings/${bookingId}/quotes/revise`,
+    payload,
+  );
+  return response.data;
+}
+
+export async function acceptQuoteApi(bookingId: string, quoteId: string): Promise<QuoteResponse> {
+  const response = await httpClient.post<QuoteResponse>(
+    `/bookings/${bookingId}/quotes/${quoteId}/accept`,
+  );
+  return response.data;
+}
+
+export async function rollbackQuoteApi(bookingId: string): Promise<QuoteResponse> {
+  const response = await httpClient.post<QuoteResponse>(`/bookings/${bookingId}/quotes/rollback`);
   return response.data;
 }

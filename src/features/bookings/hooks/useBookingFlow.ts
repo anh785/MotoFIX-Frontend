@@ -5,13 +5,28 @@ import { queryKeys } from '@/api/queryKeys';
 import { useWebSocketStatus, useWebSocketSubscription } from '@/hooks/useWebSocket';
 import { wsClient } from '@/services/wsClient';
 import { useAuthStore } from '@/stores/authStore';
-import type { ActiveBooking, BookingSyncEvent, CreateBookingPayload } from '@/types/booking';
+import {
+  isProviderSelectedStatus,
+  type ActiveBooking,
+  type BookingSyncEvent,
+  type CreateBookingPayload,
+  type CreateQuotePayload,
+} from '@/types/booking';
 import { resolveActiveRole } from '@/utils/roles';
 import {
+  acceptQuoteApi,
   cancelBookingApi,
+  completeBookingApi,
+  confirmArrivedApi,
+  confirmEnRouteApi,
   createBookingApi,
+  createInitialQuoteApi,
   getBookingByIdApi,
   getBookingOffersApi,
+  getBookingQuotesApi,
+  reviseQuoteApi,
+  rollbackQuoteApi,
+  selectBookingOfferApi,
   triggerSearchRoundApi,
 } from '../api/bookingApi';
 import { broadcastBookingSync, subscribeBookingSync } from '../services/bookingTabSync';
@@ -51,6 +66,26 @@ export function useBookingOffers(bookingId?: string, enabled = true, pollingFall
   });
 }
 
+export function useBookingQuotes(bookingId?: string, enabled = true, pollingFallback = false) {
+  const status = useAuthStore((state) => state.status);
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useQuery({
+    queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
+    queryFn: ({ signal }) => getBookingQuotesApi(bookingId as string, signal),
+    enabled:
+      status === 'authenticated' &&
+      Boolean(user?.id) &&
+      (activeRole === 'CUSTOMER' || activeRole === 'PROVIDER') &&
+      Boolean(bookingId) &&
+      enabled,
+    staleTime: 5_000,
+    refetchOnMount: 'always',
+    refetchInterval: pollingFallback ? 10_000 : false,
+  });
+}
+
 export function useCreateBookingMutation() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -65,6 +100,154 @@ export function useCreateBookingMutation() {
         created,
       );
       broadcastBookingSync('BOOKING_CREATED', created.id);
+    },
+  });
+}
+
+export function useSelectOfferMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: (offerId: string) => selectBookingOfferApi(bookingId, offerId),
+    onSuccess: (updated: ActiveBooking) => {
+      queryClient.setQueryData(queryKeys.bookings.active(user?.id, activeRole), updated);
+      queryClient.setQueryData(queryKeys.bookings.detail(user?.id, activeRole, bookingId), updated);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.offers(user?.id, activeRole, bookingId),
+      });
+      broadcastBookingSync('BOOKING_OFFER_SELECTED', bookingId);
+    },
+  });
+}
+
+export function useConfirmEnRouteMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: () => confirmEnRouteApi(bookingId),
+    onSuccess: (updated: ActiveBooking) => {
+      queryClient.setQueryData(queryKeys.bookings.active(user?.id, activeRole), updated);
+      queryClient.setQueryData(queryKeys.bookings.detail(user?.id, activeRole, bookingId), updated);
+      broadcastBookingSync('BOOKING_STATUS_UPDATED', bookingId);
+    },
+  });
+}
+
+export function useConfirmArrivedMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: () => confirmArrivedApi(bookingId),
+    onSuccess: (updated: ActiveBooking) => {
+      queryClient.setQueryData(queryKeys.bookings.active(user?.id, activeRole), updated);
+      queryClient.setQueryData(queryKeys.bookings.detail(user?.id, activeRole, bookingId), updated);
+      queryClient.removeQueries({
+        queryKey: queryKeys.bookings.providerLocation(user?.id, activeRole, bookingId),
+      });
+      queryClient.removeQueries({
+        queryKey: queryKeys.bookings.route(user?.id, activeRole, bookingId),
+      });
+      broadcastBookingSync('BOOKING_STATUS_UPDATED', bookingId);
+    },
+  });
+}
+
+export function useCompleteBookingMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: () => completeBookingApi(bookingId),
+    onSuccess: (updated: ActiveBooking) => {
+      queryClient.setQueryData(queryKeys.bookings.active(user?.id, activeRole), updated);
+      queryClient.setQueryData(queryKeys.bookings.detail(user?.id, activeRole, bookingId), updated);
+      broadcastBookingSync('BOOKING_STATUS_UPDATED', bookingId);
+    },
+  });
+}
+
+export function useCreateInitialQuoteMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: (payload: CreateQuotePayload) => createInitialQuoteApi(bookingId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.detail(user?.id, activeRole, bookingId),
+      });
+      broadcastBookingSync('BOOKING_QUOTE_UPDATED', bookingId);
+    },
+  });
+}
+
+export function useReviseQuoteMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: (payload: CreateQuotePayload) => reviseQuoteApi(bookingId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.detail(user?.id, activeRole, bookingId),
+      });
+      broadcastBookingSync('BOOKING_QUOTE_UPDATED', bookingId);
+    },
+  });
+}
+
+export function useAcceptQuoteMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: (quoteId: string) => acceptQuoteApi(bookingId, quoteId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.detail(user?.id, activeRole, bookingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.active(user?.id, activeRole),
+      });
+      broadcastBookingSync('BOOKING_QUOTE_UPDATED', bookingId);
+    },
+  });
+}
+
+export function useRollbackQuoteMutation(bookingId: string) {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useMutation({
+    mutationFn: () => rollbackQuoteApi(bookingId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.detail(user?.id, activeRole, bookingId),
+      });
+      broadcastBookingSync('BOOKING_QUOTE_UPDATED', bookingId);
     },
   });
 }
@@ -104,13 +287,22 @@ export function useCancelBookingMutation(bookingId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.bookings.offers(user?.id, activeRole, bookingId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
+      });
+      queryClient.removeQueries({
+        queryKey: queryKeys.bookings.providerLocation(user?.id, activeRole, bookingId),
+      });
+      queryClient.removeQueries({
+        queryKey: queryKeys.bookings.route(user?.id, activeRole, bookingId),
+      });
       broadcastBookingSync('BOOKING_CANCELLED', bookingId);
     },
   });
 }
 
 /**
- * Targeted STOMP + reconnect + BroadcastChannel synchronization for BookingSearchingPage.
+ * Targeted STOMP + reconnect + BroadcastChannel synchronization for booking lifecycle.
  * Never triggers full-app invalidation on individual booking events.
  */
 export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback: boolean } {
@@ -120,7 +312,7 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
   const wsStatus = useWebSocketStatus();
 
   const invalidateBookingQueries = useCallback(
-    (includeActive: boolean, includeOffers: boolean) => {
+    (includeActive: boolean, includeOffers: boolean, includeQuotes = false) => {
       if (!bookingId) return;
       void queryClient.invalidateQueries({
         queryKey: queryKeys.bookings.detail(user?.id, activeRole, bookingId),
@@ -128,6 +320,11 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
       if (includeOffers) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.bookings.offers(user?.id, activeRole, bookingId),
+        });
+      }
+      if (includeQuotes) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.bookings.quotes(user?.id, activeRole, bookingId),
         });
       }
       if (includeActive) {
@@ -146,7 +343,7 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
       try {
         parsed = JSON.parse(message.body) as BookingSyncEvent;
       } catch {
-        invalidateBookingQueries(true, true);
+        invalidateBookingQueries(true, true, true);
         return;
       }
 
@@ -158,22 +355,51 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
         case 'OFFER_ACCEPTED':
         case 'OFFER_DECLINED':
         case 'OFFER_EXPIRED':
-          invalidateBookingQueries(false, true);
+          invalidateBookingQueries(false, true, false);
           break;
         case 'SEARCH_ROUND_UPDATED':
-          invalidateBookingQueries(true, false);
+          invalidateBookingQueries(true, false, false);
           break;
         case 'PROVIDER_SELECTED':
+          invalidateBookingQueries(true, true, false);
+          break;
         case 'BOOKING_STATUS_CHANGED':
+          invalidateBookingQueries(true, false, true);
+          if (
+            parsed.status &&
+            !isProviderSelectedStatus(parsed.status) &&
+            parsed.status !== 'PROVIDER_EN_ROUTE'
+          ) {
+            queryClient.removeQueries({
+              queryKey: queryKeys.bookings.providerLocation(user?.id, activeRole, bookingId),
+            });
+            queryClient.removeQueries({
+              queryKey: queryKeys.bookings.route(user?.id, activeRole, bookingId),
+            });
+          }
+          break;
+        case 'QUOTE_NEW':
+        case 'QUOTE_REVISED':
+        case 'QUOTE_ACCEPTED':
+        case 'QUOTE_ROLLBACK':
+          invalidateBookingQueries(true, false, true);
+          break;
+        case 'BOOKING_COMPLETED_REPAIR':
         case 'BOOKING_CANCELLED':
-          invalidateBookingQueries(true, true);
+          invalidateBookingQueries(true, true, true);
+          queryClient.removeQueries({
+            queryKey: queryKeys.bookings.providerLocation(user?.id, activeRole, bookingId),
+          });
+          queryClient.removeQueries({
+            queryKey: queryKeys.bookings.route(user?.id, activeRole, bookingId),
+          });
           break;
         default:
-          invalidateBookingQueries(true, true);
+          invalidateBookingQueries(true, true, true);
           break;
       }
     },
-    [bookingId, invalidateBookingQueries],
+    [bookingId, queryClient, user?.id, activeRole, invalidateBookingQueries],
   );
 
   useWebSocketSubscription(
@@ -185,7 +411,7 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
   useEffect(() => {
     if (!bookingId) return;
     return wsClient.onReconnect(() => {
-      invalidateBookingQueries(true, true);
+      invalidateBookingQueries(true, true, true);
     });
   }, [bookingId, invalidateBookingQueries]);
 
@@ -193,7 +419,7 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
     if (!bookingId) return;
     return subscribeBookingSync((msg) => {
       if (msg.bookingId === bookingId || msg.type === 'BOOKING_CANCELLED') {
-        invalidateBookingQueries(true, true);
+        invalidateBookingQueries(true, true, true);
       }
     });
   }, [bookingId, invalidateBookingQueries]);

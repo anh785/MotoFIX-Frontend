@@ -168,14 +168,24 @@ export function CustomerBookingsPage() {
                 </Button>
               </div>
             ) : (
-              <Button
-                fullWidth
-                leftIcon={<RefreshCw size={16} />}
-                loading={isFetching}
-                onClick={() => void refetch()}
-              >
-                Cập nhật trạng thái
-              </Button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Button
+                  fullWidth
+                  rightIcon={<ArrowRight size={16} />}
+                  onClick={() => navigate(`/customer/bookings/${activeBooking.id}`)}
+                >
+                  Tiếp tục theo dõi đơn
+                </Button>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  leftIcon={<RefreshCw size={16} />}
+                  loading={isFetching}
+                  onClick={() => void refetch()}
+                >
+                  Cập nhật trạng thái
+                </Button>
+              </div>
             )}
           </article>
         )}

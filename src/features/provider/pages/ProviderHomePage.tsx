@@ -317,12 +317,12 @@ export function ProviderHomePage() {
               <AlertCircle size={17} aria-hidden="true" />
               <span>
                 Bạn đang có một công việc cứu hộ đang xử lý ({activeBooking.vehicleBrand}{' '}
-                {activeBooking.vehicleModel}). Xem chi tiết tại mục{' '}
+                {activeBooking.vehicleModel}).{' '}
                 <Link
-                  to="/provider/bookings"
+                  to={`/provider/bookings/${activeBooking.id}`}
                   style={{ fontWeight: 700, textDecoration: 'underline' }}
                 >
-                  Đơn của tôi
+                  Vào công việc
                 </Link>
                 .
               </span>

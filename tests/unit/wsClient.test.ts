@@ -199,4 +199,26 @@ describe('wsClient', () => {
     expect(wsClient.getActiveDestinationCount()).toBe(1);
     expect(wsClient.getStatus()).toBe('connected');
   });
+
+  it('transitions to reconnecting on browser offline event and recovers when online', async () => {
+    const { wsClient } = await import('@/services/wsClient');
+    useAuthStore.getState().setSession('jwt-abc', {
+      id: 'u-1',
+      fullName: 'User',
+      email: 'u@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    wsClient.connect();
+    expect(wsClient.getStatus()).toBe('connected');
+
+    window.dispatchEvent(new Event('offline'));
+    expect(wsClient.getStatus()).toBe('reconnecting');
+
+    window.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 15));
+    expect(wsClient.getStatus()).toBe('connected');
+  });
 });

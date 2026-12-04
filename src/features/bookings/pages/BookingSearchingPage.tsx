@@ -32,6 +32,7 @@ import {
   useBookingOffers,
   useBookingRealtimeSync,
   useCancelBookingMutation,
+  useSelectOfferMutation,
   useTriggerSearchRoundMutation,
 } from '@/features/bookings/hooks/useBookingFlow';
 import { FlowLayout } from '@/layouts/FlowLayout';
@@ -101,11 +102,13 @@ export function BookingSearchingPage() {
   } = useBookingOffers(bookingId, isSearching, shouldPollFallback);
 
   const searchRoundMutation = useTriggerSearchRoundMutation(bookingId ?? '');
+  const selectOfferMutation = useSelectOfferMutation(bookingId ?? '');
   const cancelMutation = useCancelBookingMutation(bookingId ?? '');
 
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<BookingOfferSummary | null>(null);
+  const [offerToConfirm, setOfferToConfirm] = useState<BookingOfferSummary | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -113,6 +116,7 @@ export function BookingSearchingPage() {
 
   const countdownVerifiedForRef = useRef<string | null>(null);
   const searchLockRef = useRef(false);
+  const selectLockRef = useRef(false);
   const cancelLockRef = useRef(false);
 
   useEffect(() => {
@@ -248,6 +252,42 @@ export function BookingSearchingPage() {
       }
     } finally {
       searchLockRef.current = false;
+    }
+  };
+
+  const acceptedOffers = offers.filter((offer) => offer.status === 'ACCEPTED');
+
+  const handleConfirmSelectOffer = async () => {
+    if (!offerToConfirm || selectLockRef.current || selectOfferMutation.isPending) return;
+    if (offerToConfirm.status !== 'ACCEPTED') {
+      setOfferToConfirm(null);
+      setActionError('Đề xuất này không còn hợp lệ để lựa chọn.');
+      void Promise.all([refetchBooking(), refetchOffers()]);
+      return;
+    }
+
+    selectLockRef.current = true;
+    setActionError(null);
+    try {
+      await selectOfferMutation.mutateAsync(offerToConfirm.offerId);
+      setOfferToConfirm(null);
+      setSelectedOffer(null);
+      toast.success('Đã chọn thợ thành công! Đang chuyển sang theo dõi đơn.');
+    } catch (err) {
+      const apiErr = normalizeApiError(err);
+      setOfferToConfirm(null);
+      setActionError(apiErr.message);
+      toast.error(apiErr.message);
+      if (
+        apiErr.status === 400 ||
+        apiErr.status === 409 ||
+        apiErr.isTimeout ||
+        apiErr.status === 0
+      ) {
+        void Promise.all([refetchBooking(), refetchOffers()]);
+      }
+    } finally {
+      selectLockRef.current = false;
     }
   };
 
@@ -443,15 +483,15 @@ export function BookingSearchingPage() {
                 <div className={styles.offerSkeletons}>
                   <Skeleton height={86} width="100%" />
                 </div>
-              ) : offers.length > 0 ? (
+              ) : acceptedOffers.length > 0 ? (
                 <>
                   <div className={styles.sheetSubhead}>
                     <b>Danh sách thợ đã đồng ý</b>
-                    <Badge tone="info">{offers.length} thợ</Badge>
+                    <Badge tone="info">{acceptedOffers.length} thợ</Badge>
                   </div>
 
                   <div className={styles.offerList}>
-                    {offers.map((offer) => {
+                    {acceptedOffers.map((offer) => {
                       const providerName = offer.fullName || offer.businessName || 'Thợ MotoFix';
                       const routeMinutes =
                         offer.routeDurationSeconds != null
@@ -514,6 +554,14 @@ export function BookingSearchingPage() {
                               onClick={() => setSelectedOffer(offer)}
                             >
                               Xem chi tiết
+                            </Button>
+                            <Button
+                              size="sm"
+                              fullWidth
+                              onClick={() => setOfferToConfirm(offer)}
+                              disabled={selectOfferMutation.isPending}
+                            >
+                              Chọn thợ
                             </Button>
                           </div>
                         </article>
@@ -611,7 +659,24 @@ export function BookingSearchingPage() {
         open={Boolean(selectedOffer)}
         onClose={() => setSelectedOffer(null)}
         title="Thông tin thợ đã đồng ý"
-        footer={<Button onClick={() => setSelectedOffer(null)}>Đóng</Button>}
+        footer={
+          <div style={{ display: 'flex', gap: 8, width: '100%', justifyContent: 'flex-end' }}>
+            <Button variant="secondary" onClick={() => setSelectedOffer(null)}>
+              Đóng
+            </Button>
+            {selectedOffer && selectedOffer.status === 'ACCEPTED' && (
+              <Button
+                onClick={() => {
+                  const target = selectedOffer;
+                  setSelectedOffer(null);
+                  setOfferToConfirm(target);
+                }}
+              >
+                Chọn thợ này
+              </Button>
+            )}
+          </div>
+        }
       >
         {selectedOffer && (
           <div className={styles.summaryModalList}>
@@ -666,6 +731,21 @@ export function BookingSearchingPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(offerToConfirm)}
+        title="Xác nhận chọn thợ"
+        description={
+          offerToConfirm
+            ? `Bạn muốn chọn ${offerToConfirm.fullName || offerToConfirm.businessName || 'thợ này'} thực hiện đơn cứu hộ? Sau khi xác nhận, hệ thống sẽ kết nối trực tiếp hai bên.`
+            : ''
+        }
+        confirmLabel="Xác nhận chọn thợ"
+        cancelLabel="Xem lại danh sách"
+        loading={selectOfferMutation.isPending}
+        onConfirm={() => void handleConfirmSelectOffer()}
+        onCancel={() => setOfferToConfirm(null)}
+      />
 
       <ConfirmDialog
         open={cancelOpen}

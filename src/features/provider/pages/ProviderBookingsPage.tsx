@@ -125,10 +125,14 @@ export function ProviderBookingsPage() {
               </div>
             )}
 
-            <div className={styles.nextNotice}>
-              Khách hàng đã chọn bạn thực hiện đơn cứu hộ này. Thao tác di chuyển, khám xe và báo
-              giá trực tiếp sẽ được tích hợp ở giai đoạn tiếp theo.
-            </div>
+            <Link
+              to={`/provider/bookings/${activeBooking.id}`}
+              style={{ marginTop: 6, display: 'block' }}
+            >
+              <Button fullWidth rightIcon={<ArrowRight size={16} />}>
+                Vào công việc
+              </Button>
+            </Link>
           </Card>
         ) : acceptedOffers.length > 0 ? (
           <section className={styles.acceptedSection} aria-label="Offer đã đồng ý chờ khách chọn">

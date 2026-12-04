@@ -68,6 +68,35 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
   'Offer has expired': 'Yêu cầu cứu hộ đã hết hiệu lực.',
   'Booking is no longer accepting offers': 'Đơn cứu hộ này không còn tiếp nhận phản hồi mới.',
   'User not yet a provider': 'Tài khoản của bạn chưa có hồ sơ thợ sửa xe.',
+  'Booking is no longer in SEARCHING status or a provider has already been selected':
+    'Đơn cứu hộ không còn ở trạng thái tìm thợ hoặc đã có thợ được chọn.',
+  'Only ACCEPTED offers can be selected': 'Đề xuất này không còn ở trạng thái đồng ý để lựa chọn.',
+  'You do not have permission to select an offer for this booking':
+    'Bạn không có quyền chọn thợ cho đơn cứu hộ này.',
+  'You are not the assigned provider for this booking':
+    'Bạn không phải là thợ được phân công cho đơn cứu hộ này.',
+  'You are not the customer of this booking': 'Bạn không phải là khách hàng của đơn cứu hộ này.',
+  'You do not have permission to view this booking': 'Bạn không có quyền xem đơn cứu hộ này.',
+  'You do not have permission to view quotes for this booking':
+    'Bạn không có quyền xem báo giá của đơn cứu hộ này.',
+  'You do not have permission to view provider location for this booking':
+    'Bạn không có quyền theo dõi vị trí thợ cho đơn cứu hộ này.',
+  'You do not have permission to view route for this booking':
+    'Bạn không có quyền xem tuyến đường của đơn cứu hộ này.',
+  'You do not have permission to cancel this booking': 'Bạn không có quyền hủy đơn cứu hộ này.',
+  'Booking is already cancelled': 'Đơn cứu hộ này đã được hủy trước đó.',
+  'Customer cannot cancel booking during IN_PROGRESS unless there is a pending quote under negotiation':
+    'Bạn chỉ có thể hủy đơn đang sửa chữa khi có báo giá phát sinh đang chờ duyệt.',
+  'Initial quote (version 1) already exists for this booking':
+    'Đơn này đã có báo giá chẩn đoán ban đầu.',
+  'Booking must have exactly one active ACCEPTED quote to complete repair':
+    'Cần có đúng một báo giá đã được khách hàng chấp nhận để hoàn thành sửa chữa.',
+  'Cannot complete repair while there is a PENDING quote awaiting approval':
+    'Không thể hoàn thành sửa chữa khi vẫn còn báo giá đang chờ khách duyệt.',
+  'No PENDING quote found to rollback for booking':
+    'Không có báo giá phát sinh đang chờ để hủy bỏ.',
+  'Booking not found': 'Không tìm thấy đơn cứu hộ.',
+  'Quote not found': 'Không tìm thấy báo giá.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {

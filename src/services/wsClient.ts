@@ -60,6 +60,7 @@ class MotoFixWsClient {
   private reconnectAttempt = 0;
   private authRecoveryHandler: (() => Promise<string | null>) | null = null;
   private lifecycleChain: Promise<void> = Promise.resolve();
+  private networkListenersCleanup: (() => void) | null = null;
 
   getStatus(): WsConnectionStatus {
     return this.status;
@@ -211,12 +212,53 @@ class MotoFixWsClient {
     this.wasDropped = false;
     this.authFailureDetected = false;
     this.recoveryAttempted = false;
+    this.ensureNetworkListeners();
     this.setStatus('connecting');
     client.activate();
   }
 
+  private ensureNetworkListeners(): void {
+    if (this.networkListenersCleanup || typeof window === 'undefined') return;
+
+    const handleOffline = () => {
+      if (!this.client?.active) return;
+      if (this.hasConnectedOnce) {
+        this.wasDropped = true;
+      }
+      this.setStatus('reconnecting');
+    };
+
+    const handleOnline = () => {
+      if (!this.client?.active || useAuthStore.getState().status !== 'authenticated') return;
+      if (this.wasDropped || !this.client.connected) {
+        this.reconnectAttempt = 0;
+        this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
+        const current = this.client;
+        this.client = null;
+        void current
+          .deactivate()
+          .catch(() => {})
+          .finally(() => {
+            if (useAuthStore.getState().status === 'authenticated') {
+              const nextClient = this.ensureClient();
+              nextClient.activate();
+            }
+          });
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    this.networkListenersCleanup = () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+      this.networkListenersCleanup = null;
+    };
+  }
+
   async disconnect(clearSubscriptions = true): Promise<void> {
     this.lifecycleChain = this.lifecycleChain.then(async () => {
+      this.networkListenersCleanup?.();
       this.clearStompHandles();
       if (clearSubscriptions) {
         this.subscriptions.clear();

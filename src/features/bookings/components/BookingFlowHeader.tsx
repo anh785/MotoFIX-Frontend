@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { Check, ChevronRight, ClipboardList } from 'lucide-react';
+import { Badge, Button, Modal } from '@/components/ui';
+import { BOOKING_STATUS_META, getBookingFlowStepIndex, type ActiveBooking } from '@/types/booking';
+import { cn } from '@/utils/cn';
+import styles from './BookingFlowHeader.module.css';
+
+const FLOW_STEPS = ['Tìm thợ', 'Thợ đến', 'Khám xe', 'Sửa xe', 'Thanh toán'] as const;
+
+export interface BookingFlowHeaderProps {
+  booking: ActiveBooking;
+  role: 'CUSTOMER' | 'PROVIDER';
+}
+
+export function BookingFlowHeader({ booking, role }: BookingFlowHeaderProps) {
+  const [open, setOpen] = useState(false);
+
+  const currentStep = getBookingFlowStepIndex(booking.status);
+  const statusMeta = BOOKING_STATUS_META[booking.status];
+  const vehicleTitle =
+    [booking.vehicleBrand, booking.vehicleModel].filter(Boolean).join(' ').trim() ||
+    'Yêu cầu cứu hộ xe máy';
+
+  return (
+    <>
+      <div className={styles.stepbar} aria-label="Tiến trình cứu hộ năm bước">
+        {FLOW_STEPS.map((label, index) => {
+          const isDone = index < currentStep || booking.status === 'COMPLETED';
+          const isCurrent =
+            index === currentStep &&
+            booking.status !== 'COMPLETED' &&
+            booking.status !== 'CANCELLED';
+          return (
+            <div
+              key={label}
+              className={cn(
+                styles.stepItem,
+                isDone && styles.stepDone,
+                isCurrent && styles.stepCurrent,
+              )}
+            >
+              <span className={styles.stepNode} aria-hidden="true">
+                {isDone ? <Check size={14} /> : index + 1}
+              </span>
+              <span className={styles.stepLabel}>{label}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className={styles.peekRow}>
+        <button
+          type="button"
+          className={styles.peekButton}
+          onClick={() => setOpen(true)}
+          aria-label="Mở chi tiết yêu cầu cứu hộ"
+        >
+          <span className={styles.peekLeft}>
+            <ClipboardList size={16} aria-hidden="true" />
+            <span>Chi tiết yêu cầu · {vehicleTitle}</span>
+          </span>
+          <span className={styles.peekRight}>
+            <span>{booking.id.slice(0, 8)}</span>
+            <ChevronRight size={15} aria-hidden="true" />
+          </span>
+        </button>
+
+        <Badge tone={statusMeta.tone} dot>
+          {statusMeta.label}
+        </Badge>
+      </div>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Chi tiết yêu cầu cứu hộ"
+        footer={<Button onClick={() => setOpen(false)}>Đóng</Button>}
+      >
+        <div className={styles.modalBody}>
+          <div className={styles.modalRow}>
+            <span>Mã đơn</span>
+            <strong>{booking.id}</strong>
+          </div>
+          <div className={styles.modalRow}>
+            <span>Trạng thái</span>
+            <strong>{statusMeta.label}</strong>
+          </div>
+          <div className={styles.modalRow}>
+            <span>Xe cần sửa</span>
+            <strong>{vehicleTitle}</strong>
+          </div>
+          <div className={styles.modalRow}>
+            <span>Biển số</span>
+            <strong>{booking.vehicleLicensePlate || 'Chưa cung cấp'}</strong>
+          </div>
+          <div className={styles.modalRow}>
+            <span>Mô tả sự cố</span>
+            <strong>{booking.problemDescription}</strong>
+          </div>
+          <div className={styles.modalRow}>
+            <span>Vị trí cứu hộ</span>
+            <strong>{booking.address || `${booking.latitude}, ${booking.longitude}`}</strong>
+          </div>
+          <div className={styles.modalRow}>
+            <span>Thời gian tạo</span>
+            <strong>{new Date(booking.createdAt).toLocaleString('vi-VN')}</strong>
+          </div>
+
+          {booking.media && booking.media.length > 0 && (
+            <div className={styles.mediaSection}>
+              <span className={styles.mediaTitle}>
+                Ảnh / video đính kèm ({booking.media.length})
+              </span>
+              <div className={styles.mediaGrid}>
+                {booking.media.map((m, idx) =>
+                  m.type === 'IMAGE' ? (
+                    <a
+                      key={`${m.url}-${idx}`}
+                      href={m.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.mediaThumb}
+                    >
+                      <img src={m.url} alt={`Ảnh sự cố ${idx + 1}`} />
+                    </a>
+                  ) : (
+                    <a
+                      key={`${m.url}-${idx}`}
+                      href={m.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.videoLink}
+                    >
+                      Xem video {idx + 1}
+                    </a>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
+
+          <p className={styles.dtoLimitNote}>
+            {role === 'CUSTOMER'
+              ? booking.providerId
+                ? `Mã hồ sơ thợ đã phân công: ${booking.providerId}.`
+                : 'Chưa có thợ được phân công cho đơn này.'
+              : `Mã khách hàng: ${booking.customerId}.`}
+          </p>
+        </div>
+      </Modal>
+    </>
+  );
+}

@@ -1,7 +1,12 @@
 import { TAB_ID } from '@/features/auth/services/sessionSync';
 
 export type BookingTabSyncReason =
-  'BOOKING_CREATED' | 'BOOKING_SEARCH_UPDATED' | 'BOOKING_CANCELLED';
+  | 'BOOKING_CREATED'
+  | 'BOOKING_SEARCH_UPDATED'
+  | 'BOOKING_OFFER_SELECTED'
+  | 'BOOKING_STATUS_UPDATED'
+  | 'BOOKING_QUOTE_UPDATED'
+  | 'BOOKING_CANCELLED';
 
 export interface BookingTabSyncMessage {
   type: BookingTabSyncReason;

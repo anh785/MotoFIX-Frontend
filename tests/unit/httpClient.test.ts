@@ -168,4 +168,77 @@ describe('httpClient', () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
     expect(onSessionInvalidated).toHaveBeenCalledTimes(1);
   });
+
+  it('retries refresh once after a transient 500 error without clearing session', async () => {
+    useAuthStore.getState().setSession('expired-token', {
+      id: 'u-1',
+      fullName: 'Test',
+      email: 'test@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    let refreshCount = 0;
+    const onTokenRefreshed = vi.fn();
+    registerHttpSessionCallbacks({ onTokenRefreshed });
+
+    const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/auth/refresh') {
+        refreshCount += 1;
+        if (refreshCount === 1) {
+          throw new AxiosError('Internal Server Error', 'ERR_BAD_RESPONSE', config, undefined, {
+            status: 500,
+            statusText: 'Internal Server Error',
+            headers: new AxiosHeaders(),
+            config,
+            data: { status: 500, message: 'JDBC connection dropped' },
+          });
+        }
+        return {
+          data: {
+            accessToken: 'recovered-token',
+            tokenType: 'Bearer',
+            user: {
+              id: 'u-1',
+              fullName: 'Test',
+              email: 'test@motofix.vn',
+              roles: ['CUSTOMER'],
+              currentRole: 'CUSTOMER',
+              gender: null,
+            },
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+
+      if (config.headers.Authorization === 'Bearer expired-token') {
+        throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+          data: { status: 401, message: 'Unauthorized' },
+        });
+      }
+
+      return {
+        data: { endpoint: config.url },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    httpClient.defaults.adapter = mockAdapter;
+
+    const res = await httpClient.get('/users/me');
+    expect(refreshCount).toBe(2);
+    expect(onTokenRefreshed).toHaveBeenCalledWith('recovered-token');
+    expect(res.data).toEqual({ endpoint: '/users/me' });
+  });
 });

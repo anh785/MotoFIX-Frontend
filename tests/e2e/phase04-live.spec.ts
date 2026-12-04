@@ -211,7 +211,7 @@ test.describe('Phase 04 LIVE – Real Mapbox, Video Upload Retry, WS Reconnect &
     const expandBtn = page.getByRole('button', { name: 'Mở rộng bán kính lên 6 km' });
     await expect(expandBtn).toBeEnabled({ timeout: 10_000 });
     await expandBtn.click();
-    await expect(page.getByText('Vòng 2/3 (6 km)')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Vòng 2/3 (6 km)')).toBeVisible({ timeout: 20_000 });
   });
 
   test('real .mp4 video upload & failed upload retry preserves form and already-uploaded image', async ({

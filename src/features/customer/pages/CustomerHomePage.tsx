@@ -59,8 +59,8 @@ export function CustomerHomePage() {
   const statusMeta = activeBooking ? BOOKING_STATUS_META[activeBooking.status] : null;
 
   const handlePrimaryRescueClick = () => {
-    if (hasActiveBooking) {
-      navigate('/customer/bookings');
+    if (activeBooking) {
+      navigate(`/customer/bookings/${activeBooking.id}`);
       return;
     }
     setProblemDescription('');
@@ -68,8 +68,8 @@ export function CustomerHomePage() {
   };
 
   const handleIssueClick = (issue: CommonIssuePreset) => {
-    if (hasActiveBooking) {
-      navigate('/customer/bookings');
+    if (activeBooking) {
+      navigate(`/customer/bookings/${activeBooking.id}`);
       return;
     }
     setProblemDescription(issue.presetText);
@@ -126,7 +126,7 @@ export function CustomerHomePage() {
           <Button
             size="md"
             leftIcon={<Wrench size={16} />}
-            onClick={() => navigate('/customer/bookings')}
+            onClick={() => navigate(`/customer/bookings/${activeBooking.id}`)}
           >
             Theo dõi đơn cứu hộ
           </Button>
