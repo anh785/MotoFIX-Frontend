@@ -100,8 +100,15 @@ const ProviderReviewsPage = lazy(() =>
     default: m.ProviderReviewsPage,
   })),
 );
-const WorkspaceHomePage = lazy(() =>
-  import('./pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage })),
+const AdminDashboardPage = lazy(() =>
+  import('@/features/admin/pages/AdminDashboardPage').then((m) => ({
+    default: m.AdminDashboardPage,
+  })),
+);
+const AdminPendingProvidersPage = lazy(() =>
+  import('@/features/admin/pages/AdminPendingProvidersPage').then((m) => ({
+    default: m.AdminPendingProvidersPage,
+  })),
 );
 const ForbiddenPage = lazy(() =>
   import('./pages/ForbiddenPage').then((m) => ({ default: m.ForbiddenPage })),
@@ -167,24 +174,9 @@ export function AppRoutes() {
 
           <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
             <Route path="/admin" element={<AdminLayout />}>
-              <Route
-                index
-                element={
-                  <WorkspaceHomePage
-                    heading="Bảng điều hành Quản trị viên"
-                    description="Không gian quản trị và giám sát hệ thống cứu hộ MotoFix."
-                  />
-                }
-              />
-              <Route
-                path="providers"
-                element={
-                  <WorkspaceHomePage
-                    heading="Duyệt hồ sơ thợ"
-                    description="Danh sách hồ sơ đối tác thợ chờ xét duyệt sẽ hiển thị tại đây."
-                  />
-                }
-              />
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="providers" element={<AdminPendingProvidersPage />} />
+              <Route path="profile" element={<ProfilePage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="change-password" element={<ChangePasswordPage />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />

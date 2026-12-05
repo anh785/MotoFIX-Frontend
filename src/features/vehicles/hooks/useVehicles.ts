@@ -12,7 +12,7 @@ import {
 
 export const VEHICLES_STALE_TIME_MS = 5 * 60_000;
 
-export function useVehicles() {
+export function useVehicles(enabled = true) {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const activeRole = resolveActiveRole(user);
@@ -20,7 +20,8 @@ export function useVehicles() {
   return useQuery({
     queryKey: queryKeys.vehicles.list(user?.id, activeRole),
     queryFn: ({ signal }) => getMyVehiclesApi(signal),
-    enabled: status === 'authenticated' && Boolean(user?.id),
+    enabled:
+      status === 'authenticated' && Boolean(user?.id) && activeRole === 'CUSTOMER' && enabled,
     staleTime: VEHICLES_STALE_TIME_MS,
   });
 }

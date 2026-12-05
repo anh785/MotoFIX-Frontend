@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
@@ -28,11 +29,13 @@ import { providerLocationService } from '../services/providerLocationService';
 import { broadcastProviderSync } from '../services/providerTabSync';
 
 export function useProviderProfile(enabled = true) {
+  const queryClient = useQueryClient();
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const activeRole = resolveActiveRole(user);
+  const rolesKey = (user?.roles ?? []).join(',').toUpperCase();
 
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.provider.me(user?.id, activeRole),
     queryFn: ({ signal }) => getMyProviderProfileApi(signal),
     enabled:
@@ -43,7 +46,21 @@ export function useProviderProfile(enabled = true) {
     staleTime: 20_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
+    refetchInterval: (q) => (q.state.data?.approvalStatus === 'PENDING' ? 12_000 : false),
+    refetchIntervalInBackground: false,
   });
+
+  useEffect(() => {
+    if (
+      activeRole === 'CUSTOMER' &&
+      query.data?.approvalStatus === 'APPROVED' &&
+      !rolesKey.includes('PROVIDER')
+    ) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me(user?.id, activeRole) });
+    }
+  }, [activeRole, query.data?.approvalStatus, queryClient, rolesKey, user?.id]);
+
+  return query;
 }
 
 export function useRegisterProviderMutation() {

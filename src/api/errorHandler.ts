@@ -121,6 +121,13 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
   'Nội dung tin nhắn không được để trống': 'Nội dung tin nhắn không được để trống.',
   'Nội dung tin nhắn không được vượt quá 1000 ký tự':
     'Nội dung tin nhắn không được vượt quá 1.000 ký tự.',
+  'Provider not found': 'Không tìm thấy hồ sơ thợ sửa xe.',
+  'Only pending providers can be approved':
+    'Hồ sơ này không còn ở trạng thái chờ duyệt (có thể đã được xử lý trước đó).',
+  'Only pending providers can be rejected':
+    'Hồ sơ này không còn ở trạng thái chờ duyệt (có thể đã được xử lý trước đó).',
+  'Rejection reason is required': 'Vui lòng nhập lý do từ chối hồ sơ.',
+  'Rejection reason must not exceed 500 characters': 'Lý do từ chối không được vượt quá 500 ký tự.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {

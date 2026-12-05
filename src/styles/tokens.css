@@ -83,10 +83,10 @@
 }
 
 [data-theme='admin'] {
-  --primary: #263238;
-  --secondary: #546e7a;
-  --primary-light: #eceff1;
-  --primary-dark: #102027;
-  --primary-border: #cfd8dc;
-  --primary-soft: #90a4ae;
+  --primary: #e53935;
+  --secondary: #ff7043;
+  --primary-light: #ffebe9;
+  --primary-dark: #b71c1c;
+  --primary-border: #f7c5c4;
+  --primary-soft: #f19492;
 }

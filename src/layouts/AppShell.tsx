@@ -29,6 +29,8 @@ export interface AppShellProps {
   navItems: NavItem[];
   pageTitleMap?: Record<string, string>;
   footer?: ReactNode;
+  showNotifications?: boolean;
+  showRealtimeBadge?: boolean;
 }
 
 function formatWsBadge(status: ReturnType<typeof useWebSocketStatus>): {
@@ -68,6 +70,8 @@ export function AppShell({
   navItems,
   pageTitleMap,
   footer,
+  showNotifications = true,
+  showRealtimeBadge = true,
 }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -134,9 +138,11 @@ export function AppShell({
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <Badge tone={wsBadge.tone} dot>
-            {wsBadge.label}
-          </Badge>
+          {showRealtimeBadge && (
+            <Badge tone={wsBadge.tone} dot>
+              {wsBadge.label}
+            </Badge>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -162,7 +168,7 @@ export function AppShell({
           </div>
 
           <div className={styles.topRight}>
-            <NotificationBell />
+            {showNotifications && <NotificationBell />}
             <Link to={accountPath} className={styles.userChip} aria-label="Mở trang tài khoản">
               <div className={styles.userMeta}>
                 <span className={styles.userName}>{displayName}</span>

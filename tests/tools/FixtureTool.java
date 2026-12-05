@@ -106,6 +106,10 @@ public class FixtureTool {
                 case "seed-waiting-payment-booking" -> seedWaitingPaymentBooking(c, args[1], args[2], Long.parseLong(args[3]));
                 case "set-booking-completed-seconds-ago" -> setBookingCompletedSecondsAgo(c, args[1], Long.parseLong(args[2]));
                 case "count-fixture-reviews" -> countFixtureReviews(c);
+                case "create-second-admin" -> createSecondAdmin(c);
+                case "seed-pending-providers" -> seedPendingProviders(c, Integer.parseInt(args[1]));
+                case "get-provider-id" -> printProviderId(c, args[1]);
+                case "find-pending-page" -> findPendingPage(c, args[1], Integer.parseInt(args[2]));
                 default -> throw new IllegalArgumentException("Unknown cmd: " + args[0]);
             }
         }
@@ -911,5 +915,95 @@ public class FixtureTool {
                 System.out.println(rs.getLong(1));
             }
         }
+    }
+
+    private static void createSecondAdmin(Connection conn) throws Exception {
+        String email = "e2e.admin2.phase9@motofix.test";
+        HttpClient http = HttpClient.newHttpClient();
+        String json = String.format(
+            "{\"fullName\":\"E2E Second Admin\",\"email\":\"%s\",\"phone\":\"0909888999\",\"password\":\"%s\"}",
+            email, TEST_PASSWORD
+        );
+        HttpRequest req = HttpRequest.newBuilder()
+            .uri(URI.create(BASE_URL + "/api/auth/register"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(json))
+            .build();
+        HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() != 201) {
+            throw new IllegalStateException("Register second admin failed: " + res.statusCode() + " " + res.body());
+        }
+        assignRoles(conn, email, List.of("ADMIN"), "ADMIN");
+        System.out.println("Created second admin: " + email);
+    }
+
+    private static void seedPendingProviders(Connection conn, int count) throws Exception {
+        String sampleImg = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        try (PreparedStatement psUser = conn.prepareStatement(
+            "INSERT INTO users(id, full_name, email, phone, password_hash, status, \"current_role\", token_version, created_at, updated_at) " +
+            "SELECT gen_random_uuid(), ?, ?, ?, u.password_hash, 'active', 'CUSTOMER', 0, " +
+            "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh'), (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') " +
+            "FROM users u WHERE lower(u.email) = 'e2e.customer.phase1@motofix.test'"
+        );
+        PreparedStatement psRole = conn.prepareStatement(
+            "INSERT INTO user_roles(user_id, role_id) " +
+            "SELECT u.id, r.id FROM users u JOIN roles r ON upper(r.name) = 'CUSTOMER' WHERE u.email LIKE 'e2e.pending%.phase9@motofix.test' " +
+            "ON CONFLICT DO NOTHING"
+        );
+        PreparedStatement psProv = conn.prepareStatement(
+            "INSERT INTO provider_profile(id, user_id, business_name, id_document_url, business_license_url, address, base_lat, base_lng, service_radius_km, approval_status, is_active, rating_count, created_at, updated_at) " +
+            "SELECT gen_random_uuid(), id, ?, ?, NULL, '227 Nguyen Van Cu, Q.5, TP.HCM', 10.7629, 106.6821, 5.0, 'PENDING', FALSE, 0, " +
+            "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 minute'), (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 minute') " +
+            "FROM users WHERE lower(email) = ?"
+        )) {
+            for (int i = 1; i <= count; i++) {
+                String email = "e2e.pending" + i + ".phase9@motofix.test";
+                String phone = String.format("0917%06d", i);
+                psUser.setString(1, "Pending Fixture " + i);
+                psUser.setString(2, email);
+                psUser.setString(3, phone);
+                psUser.addBatch();
+
+                psProv.setString(1, String.format("Gara Cho Duyet #%02d", i));
+                psProv.setString(2, sampleImg);
+                psProv.setInt(3, count - i + 1);
+                psProv.setInt(4, count - i + 1);
+                psProv.setString(5, email);
+                psProv.addBatch();
+            }
+            psUser.executeBatch();
+            psRole.executeUpdate();
+            psProv.executeBatch();
+        }
+        System.out.println("Seeded pending providers (batch): " + count);
+    }
+
+    private static void printProviderId(Connection conn, String email) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "SELECT pp.id::text FROM provider_profile pp JOIN users u ON u.id = pp.user_id WHERE lower(u.email) = ?"
+        )) {
+            ps.setString(1, email.trim().toLowerCase());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    System.out.print(rs.getString(1));
+                }
+            }
+        }
+    }
+
+    private static void findPendingPage(Connection conn, String providerId, int pageSize) throws Exception {
+        int index = 0;
+        try (PreparedStatement ps = conn.prepareStatement(
+            "SELECT id::text FROM provider_profile WHERE approval_status = 'PENDING'"
+        ); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                if (providerId.equalsIgnoreCase(rs.getString(1))) {
+                    System.out.print(index / Math.max(1, pageSize));
+                    return;
+                }
+                index++;
+            }
+        }
+        System.out.print(-1);
     }
 }

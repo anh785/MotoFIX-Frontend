@@ -31,8 +31,9 @@ export function AccountPage() {
   const activeRole = resolveActiveRole(profile ?? sessionUser);
   const isCustomer = activeRole === 'CUSTOMER';
   const isProvider = activeRole === 'PROVIDER';
+  const isAdmin = activeRole === 'ADMIN';
 
-  const { data: vehicles = [] } = useVehicles();
+  const { data: vehicles = [] } = useVehicles(isCustomer);
   const { data: providerProfile } = useProviderProfile(isCustomer || isProvider);
 
   const [infoModal, setInfoModal] = useState<'policy' | 'faq' | null>(null);
@@ -127,9 +128,19 @@ export function AccountPage() {
               </Link>
             </div>
           ) : (
-            <Badge tone="primary" dot>
-              {getRoleLabel(activeRole)}
-            </Badge>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              <Badge tone="primary" dot>
+                {getRoleLabel(activeRole)}
+              </Badge>
+              <Link
+                to={`${basePath}/profile`}
+                className={styles.profileEditSmall}
+                aria-label="Chỉnh sửa hồ sơ"
+                title="Chỉnh sửa thông tin cá nhân"
+              >
+                <Pencil size={17} />
+              </Link>
+            </div>
           )}
         </div>
       )}
@@ -146,7 +157,7 @@ export function AccountPage() {
           <h3>Cá nhân</h3>
         </div>
 
-        {(isCustomer || isProvider) && (
+        {(isCustomer || isProvider || isAdmin) && (
           <Link to={`${basePath}/profile`} className={styles.menuItem}>
             <span className={styles.menuIconBox} aria-hidden="true">
               <User size={19} />

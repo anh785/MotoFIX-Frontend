@@ -143,7 +143,10 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       );
 
       await expect(providerPage.getByText(/Honda Air Blade/i)).toBeVisible({ timeout: 20_000 });
-      await providerPage.getByRole('link', { name: /Xem chi tiết/i }).first().click();
+      await providerPage
+        .getByRole('link', { name: /Xem chi tiết/i })
+        .first()
+        .click();
       await expect(providerPage).toHaveURL(/\/provider\/offers\/[a-f0-9-]+$/i);
       await providerPage.getByRole('button', { name: /Đồng ý/i }).click();
       await providerPage.getByLabel(/Giá từ/i).fill('150000');
@@ -165,7 +168,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
         .getByRole('dialog')
         .getByRole('button', { name: 'Xác nhận chọn thợ' })
         .click();
-      await expect(customerPage.getByText('Đang chờ thợ xuất phát')).toBeVisible({ timeout: 15_000 });
+      await expect(customerPage.getByText('Đang chờ thợ xuất phát')).toBeVisible({
+        timeout: 15_000,
+      });
 
       await providerPage.goto(`/provider/bookings/${bookingId}`);
       await expect(providerPage.getByRole('button', { name: 'Tôi đang đến' })).toBeVisible({
@@ -227,9 +232,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
         .getByRole('button', { name: 'Xác nhận chấp nhận' })
         .click();
 
-      await expect(
-        providerPage.getByRole('button', { name: 'Hoàn thành sửa chữa' }),
-      ).toBeEnabled({ timeout: 15_000 });
+      await expect(providerPage.getByRole('button', { name: 'Hoàn thành sửa chữa' })).toBeEnabled({
+        timeout: 15_000,
+      });
       await providerPage.getByRole('button', { name: 'Hoàn thành sửa chữa' }).click();
       await providerPage
         .getByRole('dialog')
@@ -241,7 +246,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
         timeout: 15_000,
       });
       await expect(customerPage.getByText('180.000 đ').first()).toBeVisible();
-      await expect(customerPage.getByRole('button', { name: /Xác nhận đã nhận tiền/i })).toHaveCount(0);
+      await expect(
+        customerPage.getByRole('button', { name: /Xác nhận đã nhận tiền/i }),
+      ).toHaveCount(0);
 
       await expect(
         providerPage.getByText('Đã hoàn thành công việc – Chờ xác nhận thanh toán'),
@@ -253,9 +260,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
 
       // Open provTab2 at same booking to verify multi-tab sync on payment confirmation
       await provTab2.goto(`/provider/bookings/${bookingId}`);
-      await expect(
-        provTab2.getByRole('button', { name: 'Xác nhận đã nhận tiền' }),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(provTab2.getByRole('button', { name: 'Xác nhận đã nhận tiền' })).toBeVisible({
+        timeout: 15_000,
+      });
 
       // 4. Provider confirms CASH payment -> Customer updates to COMPLETED realtime without F5
       await providerPage.getByLabel('Phương thức nhận tiền').selectOption('CASH');
@@ -273,17 +280,23 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       await paymentConfirmDialog.getByRole('button', { name: 'Đã nhận tiền' }).click();
       expect((await confirmPayPromise).status()).toBe(200);
 
-      await expect(providerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({ timeout: 15_000 });
+      await expect(providerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(providerPage.getByText('Tiền mặt')).toBeVisible();
       // provTab2 auto-syncs to COMPLETED without manual F5
       await expect(provTab2.getByText('Đã hoàn thành sửa chữa')).toBeVisible({ timeout: 15_000 });
       await provTab2.close();
 
       // Customer sees COMPLETED + review form automatically without F5
-      await expect(customerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({ timeout: 15_000 });
+      await expect(customerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(customerPage.getByText('180.000 đ').first()).toBeVisible();
       await expect(customerPage.getByText('Tiền mặt')).toBeVisible();
-      await expect(customerPage.getByRole('heading', { name: 'Đánh giá thợ sửa xe' })).toBeVisible();
+      await expect(
+        customerPage.getByRole('heading', { name: 'Đánh giá thợ sửa xe' }),
+      ).toBeVisible();
 
       // Chat is read-only after COMPLETED, old message still visible
       await customerPage.getByRole('button', { name: /Trò chuyện với thợ/i }).click();
@@ -297,9 +310,7 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
 
       // 5. Customer submits 5-star review + comment -> F5 persistence check
       await customerPage.getByRole('button', { name: '5 sao' }).click();
-      await customerPage
-        .getByLabel(/Nhận xét/i)
-        .fill('Thợ nhiệt tình, sửa đúng giá báo lại 180k');
+      await customerPage.getByLabel(/Nhận xét/i).fill('Thợ nhiệt tình, sửa đúng giá báo lại 180k');
       const reviewPromise = customerPage.waitForResponse(
         (res) =>
           res.url().endsWith(`/api/bookings/${bookingId}/review`) &&
@@ -318,7 +329,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
 
       // F5 reload preserves COMPLETED & reviewed status + active booking returns 204
       await customerPage.reload();
-      await expect(customerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({ timeout: 15_000 });
+      await expect(customerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(
         customerPage.getByText(/Cảm ơn bạn đã gửi đánh giá cho thợ sửa xe/i),
       ).toBeVisible();
@@ -336,7 +349,10 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       });
       await expect(customerPage.getByText('180.000 đ').first()).toBeVisible();
       await expect(customerPage.getByText('Đã đánh giá').first()).toBeVisible();
-      await customerPage.getByRole('link', { name: /Xem chi tiết/i }).first().click();
+      await customerPage
+        .getByRole('link', { name: /Xem chi tiết/i })
+        .first()
+        .click();
       await expect(customerPage).toHaveURL(new RegExp(`/customer/bookings/${bookingId}$`));
       await customerPage.goto('/customer/bookings?tab=history');
       await expect(customerPage.getByText('Honda Air Blade').first()).toBeVisible({
@@ -379,9 +395,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       await providerPage.goto('/provider/account');
       await providerPage.getByRole('link', { name: 'Đánh giá của thợ' }).click();
       await expect(providerPage).toHaveURL(/\/provider\/reviews$/);
-      await expect(
-        providerPage.getByText('Thợ nhiệt tình, sửa đúng giá báo lại 180k'),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(providerPage.getByText('Thợ nhiệt tình, sửa đúng giá báo lại 180k')).toBeVisible(
+        { timeout: 15_000 },
+      );
       await expect(providerPage.getByText('5.0', { exact: true })).toBeVisible();
     } finally {
       await providerCtx.close();
@@ -521,7 +537,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
         .getByRole('button', { name: 'Đã nhận tiền' })
         .click();
       expect((await confirmBankPromise).status()).toBe(200);
-      await expect(providerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({ timeout: 15_000 });
+      await expect(providerPage.getByText('Đã hoàn thành sửa chữa')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(providerPage.getByText('Chuyển khoản')).toBeVisible();
 
       // Duplicate confirmation after COMPLETED -> real 409
@@ -568,7 +586,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       await expect(customerPage.getByText('Trang 2 / 2')).toBeVisible({ timeout: 15_000 });
 
       await customerPage.getByRole('button', { name: 'Đã hủy' }).click();
-      await expect(customerPage.getByText('Don da huy E2E Phase08')).toBeVisible({ timeout: 15_000 });
+      await expect(customerPage.getByText('Don da huy E2E Phase08')).toBeVisible({
+        timeout: 15_000,
+      });
       await expect(customerPage.getByText('1 đơn')).toBeVisible();
       await customerPage.goto(`/customer/bookings/${cancelledId}`);
       await expect(customerPage.getByText('Đơn cứu hộ này đã được hủy')).toBeVisible({
@@ -608,9 +628,9 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       await expect(customerPage.getByRole('heading', { name: 'Đánh giá thợ sửa xe' })).toBeVisible({
         timeout: 15_000,
       });
-      await expect(
-        customerPage.getByText(/Đơn này đã hết hạn đánh giá/i),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(customerPage.getByText(/Đơn này đã hết hạn đánh giá/i)).toBeVisible({
+        timeout: 15_000,
+      });
 
       const expiredBackendRes = await fetch(
         `http://localhost:8080/api/bookings/${waitingBookingId}/review`,

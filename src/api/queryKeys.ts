@@ -129,4 +129,11 @@ export const queryKeys = {
     revenue: (userId: string | undefined, role: UserRole | null, date: string) =>
       ['provider', 'revenue', userId ?? 'anonymous', role ?? 'none', date] as const,
   },
+  admin: {
+    all: ['admin'] as const,
+    pendingProvidersRoot: (userId: string | undefined) =>
+      ['admin', 'pending-providers', userId ?? 'anonymous'] as const,
+    pendingProviders: (userId: string | undefined, page: number, size: number) =>
+      ['admin', 'pending-providers', userId ?? 'anonymous', page, size] as const,
+  },
 } as const;
