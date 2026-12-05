@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, ArrowLeft, Mail } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { BrandLogo, Button, Input } from '@/components/ui';
@@ -15,6 +15,7 @@ import styles from './AuthPages.module.css';
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -24,7 +25,7 @@ export function ForgotPasswordPage() {
   } = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: {
-      email: '',
+      email: (state as { email?: string } | null)?.email ?? '',
     },
   });
 
@@ -35,7 +36,7 @@ export function ForgotPasswordPage() {
     try {
       const normalizedEmail = values.email.trim().toLowerCase();
       await forgotPasswordApi({ email: normalizedEmail });
-      toast.success('Đã ghi nhận yêu cầu đặt lại mật khẩu. Vui lòng nhập mã xác nhận để tiếp tục.');
+      toast.success('Nếu email đủ điều kiện, MotoFix sẽ gửi mã OTP.');
       navigate('/reset-password', {
         state: { email: normalizedEmail },
       });

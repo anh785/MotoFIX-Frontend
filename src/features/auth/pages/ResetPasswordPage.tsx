@@ -25,6 +25,7 @@ export function ResetPasswordPage() {
 
   const {
     register,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordWithTokenFormValues>({
@@ -65,14 +66,18 @@ export function ResetPasswordPage() {
     <div className={styles.page}>
       <div className={styles.card}>
         <div className={styles.header}>
-          <Link to="/forgot-password" className={styles.backLink}>
+          <Link
+            to="/forgot-password"
+            state={{ email: watch('email') }}
+            className={styles.backLink}
+          >
             <ArrowLeft size={16} />
-            <span>Quay lại bước nhập email</span>
+            <span>Yêu cầu gửi lại mã</span>
           </Link>
           <BrandLogo size="large" theme="customer" subtitle="ĐẶT LẠI MẬT KHẨU" />
           <h1 className={styles.title}>Đặt lại mật khẩu mới</h1>
           <p className={styles.subtitle}>
-            Nhập email, mã đặt lại mật khẩu và mật khẩu mới cho tài khoản của bạn.
+            Nhập mã OTP và mật khẩu mới. Sau 5 lần nhập sai, hãy yêu cầu mã mới.
           </p>
         </div>
 
@@ -80,8 +85,9 @@ export function ResetPasswordPage() {
           <div className={styles.infoBanner} role="status">
             <Info size={18} className={styles.alertIcon} aria-hidden="true" />
             <span>
-              Yêu cầu đặt lại mật khẩu cho <strong>{state.email}</strong> đã được tạo. Mã có hiệu
-              lực trong 15 phút.
+              Nếu email <strong>{state.email}</strong> đủ điều kiện, bạn sẽ nhận được mã OTP có
+              hiệu lực trong 15 phút. Nếu chưa nhận được mã, hãy kiểm tra thư rác và chờ ít nhất
+              60 giây trước khi yêu cầu gửi lại. Mỗi email được gửi tối đa 5 mã trong một giờ.
             </span>
           </div>
         )}
@@ -110,7 +116,9 @@ export function ResetPasswordPage() {
             label="Mã đặt lại mật khẩu"
             type="text"
             autoComplete="one-time-code"
-            placeholder="Nhập mã xác nhận"
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="Nhập mã OTP gồm 6 chữ số"
             required
             leftIcon={<KeyRound size={17} />}
             error={errors.token?.message}

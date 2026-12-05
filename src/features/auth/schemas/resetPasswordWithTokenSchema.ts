@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const resetPasswordWithTokenSchema = z
   .object({
     email: z.string().trim().min(1, 'Vui lòng nhập email').email('Định dạng email không hợp lệ'),
-    token: z.string().trim().min(1, 'Vui lòng nhập mã đặt lại mật khẩu'),
+    token: z.string().trim().regex(/^[0-9]{6}$/, 'Vui lòng nhập mã OTP gồm 6 chữ số'),
     newPassword: z
       .string()
       .min(8, 'Mật khẩu mới phải có từ 8 đến 100 ký tự')

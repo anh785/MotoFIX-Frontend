@@ -27,10 +27,13 @@ describe('ForgotPasswordPage & ResetPasswordPage', () => {
     const forgotSpy = vi
       .spyOn(authApi, 'forgotPasswordApi')
       .mockRejectedValueOnce(
-        new ApiError({ status: 404, message: 'Không tìm thấy tài khoản với email này.' }),
+        new ApiError({
+          status: 400,
+          message: 'Hệ thống gửi mã đang bận. Vui lòng thử lại sau ít phút.',
+        }),
       )
       .mockResolvedValueOnce({
-        message: 'Password reset instructions have been sent to your email',
+        message: 'Nếu email đủ điều kiện, MotoFix sẽ gửi mã OTP.',
       });
 
     render(
@@ -41,7 +44,9 @@ describe('ForgotPasswordPage & ResetPasswordPage', () => {
 
     await user.type(screen.getByLabelText(/Email tài khoản/i), 'user@motofix.test');
     await user.click(screen.getByRole('button', { name: 'Gửi yêu cầu đặt lại mật khẩu' }));
-    expect(await screen.findByText('Không tìm thấy tài khoản với email này.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Hệ thống gửi mã đang bận. Vui lòng thử lại sau ít phút.'),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Gửi yêu cầu đặt lại mật khẩu' }));
     await waitFor(() => {
@@ -72,7 +77,7 @@ describe('ForgotPasswordPage & ResetPasswordPage', () => {
       </MemoryRouter>,
     );
 
-    await user.type(screen.getByLabelText(/Mã đặt lại mật khẩu/i), 'token-123');
+    await user.type(screen.getByLabelText(/Mã đặt lại mật khẩu/i), '012345');
     await user.type(screen.getByLabelText(/^Mật khẩu mới/i), 'short');
     await user.type(screen.getByLabelText(/Xác nhận mật khẩu mới/i), 'short');
     await user.click(screen.getByRole('button', { name: 'Xác nhận đặt lại mật khẩu' }));

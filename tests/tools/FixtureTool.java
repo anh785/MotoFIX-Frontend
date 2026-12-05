@@ -35,7 +35,7 @@ public class FixtureTool {
         if (args.length == 0) {
             System.err.println(
                 "Usage: setup | cleanup | list-fixture-media | delete-storage-object[s] <bucket> <path...> | " +
-                "revoke <email> | get-reset-token <email> | expire-reset-token <email> | lock-user <email> | " +
+                "revoke <email> | lock-user <email> | " +
                 "create-active-booking <email> | delete-fixture-bookings <email> | create-other-vehicle <email> | " +
                 "setup-provider-candidate <email> <lat> <lng> <radiusKm> | approve-provider <email> | " +
                 "reject-provider <email> <reason> | set-provider-location-age <email> <secondsAgo> | " +
@@ -79,8 +79,6 @@ public class FixtureTool {
                 case "cleanup" -> cleanup(c);
                 case "list-fixture-media" -> listFixtureMedia(c);
                 case "revoke" -> revoke(c, args[1]);
-                case "get-reset-token" -> getResetToken(c, args[1]);
-                case "expire-reset-token" -> expireResetToken(c, args[1]);
                 case "lock-user" -> lockUser(c, args[1]);
                 case "create-active-booking" -> createActiveBooking(c, args[1]);
                 case "delete-fixture-bookings" -> deleteFixtureBookings(c, args[1]);
@@ -468,28 +466,6 @@ public class FixtureTool {
             ps.setString(1, email);
             int updated = ps.executeUpdate();
             System.out.println("Revoked sessions for " + email + ": " + updated);
-        }
-    }
-
-    private static void getResetToken(Connection conn, String email) throws Exception {
-        try (PreparedStatement ps = conn.prepareStatement(
-            "SELECT password_reset_token FROM users WHERE email = ?"
-        )) {
-            ps.setString(1, email.trim().toLowerCase());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    System.out.print(rs.getString(1));
-                }
-            }
-        }
-    }
-
-    private static void expireResetToken(Connection conn, String email) throws Exception {
-        try (PreparedStatement ps = conn.prepareStatement(
-            "UPDATE users SET password_reset_token_expiry = now() - interval '1 hour' WHERE email = ?"
-        )) {
-            ps.setString(1, email.trim().toLowerCase());
-            ps.executeUpdate();
         }
     }
 

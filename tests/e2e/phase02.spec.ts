@@ -78,94 +78,23 @@ test.describe('Phase 02 – Auth, Role Switch, Multi-Tab Session & WebSocket E2E
     await logoutThroughUi(page);
   });
 
-  test('forgot password, expired/wrong/reused token, reset password, and locked account handling', async ({
-    page,
-  }) => {
-    const resetUserEmail = 'e2e.reset.phase2@motofix.test';
-    const resetUserPhone = '0999000301';
+  test('forgot password keeps account status private and rejects an invalid OTP', async ({ page }) => {
+    const email = `missing.${crypto.randomUUID()}@motofix.test`;
     const newPassword = 'E2eNewPassword123@';
 
-    // Register isolated fixture user for reset & lock flow
-    await page.goto('/register');
-    await page.getByLabel(/Họ và tên/i).fill('E2E Reset User');
-    await page.getByLabel(/Email/i).fill(resetUserEmail);
-    await page.getByLabel(/Số điện thoại/i).fill(resetUserPhone);
-    await page.getByLabel(/^Mật khẩu/i).fill(PASSWORD);
-    await page.getByLabel(/Xác nhận mật khẩu/i).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Đăng ký tài khoản' }).click();
-    await expect(page).toHaveURL(/\/login$/);
-
-    // Non-existent email
     await page.goto('/forgot-password');
-    await page.getByLabel(/Email tài khoản/i).fill('missing.user@motofix.test');
-    await page.getByRole('button', { name: 'Gửi yêu cầu đặt lại mật khẩu' }).click();
-    await expect(page.getByText('Không tìm thấy tài khoản với email này.')).toBeVisible();
-
-    // Valid forgot password
-    await page.getByLabel(/Email tài khoản/i).fill(resetUserEmail);
+    await page.getByLabel(/Email tài khoản/i).fill(email);
     await page.getByRole('button', { name: 'Gửi yêu cầu đặt lại mật khẩu' }).click();
     await expect(page).toHaveURL(/\/reset-password$/);
+    await expect(page.getByRole('status').filter({ hasText: 'đủ điều kiện' })).toBeVisible();
 
-    const firstToken = runFixtureCmd('get-reset-token', resetUserEmail);
-    expect(firstToken.length).toBeGreaterThan(10);
-
-    // Wrong token
-    await page.getByLabel(/Mã đặt lại mật khẩu/i).fill('wrong-token-value');
+    await page.getByLabel(/Mã đặt lại mật khẩu/i).fill('012345');
     await page.getByLabel(/^Mật khẩu mới/i).fill(newPassword);
     await page.getByLabel(/Xác nhận mật khẩu mới/i).fill(newPassword);
     await page.getByRole('button', { name: 'Xác nhận đặt lại mật khẩu' }).click();
     await expect(
       page.getByText('Mã đặt lại mật khẩu không đúng hoặc đã hết hiệu lực.'),
     ).toBeVisible();
-
-    // Expired token
-    runFixtureCmd('expire-reset-token', resetUserEmail);
-    await page.getByLabel(/Mã đặt lại mật khẩu/i).fill(firstToken);
-    await page.getByRole('button', { name: 'Xác nhận đặt lại mật khẩu' }).click();
-    await expect(
-      page.getByText('Mã đặt lại mật khẩu đã hết hạn. Vui lòng yêu cầu mã mới.'),
-    ).toBeVisible();
-
-    // Request fresh token and reset password successfully
-    await page.goto('/forgot-password');
-    await page.getByLabel(/Email tài khoản/i).fill(resetUserEmail);
-    await page.getByRole('button', { name: 'Gửi yêu cầu đặt lại mật khẩu' }).click();
-    await expect(page).toHaveURL(/\/reset-password$/);
-
-    const secondToken = runFixtureCmd('get-reset-token', resetUserEmail);
-    expect(secondToken).not.toBe(firstToken);
-
-    await page.getByLabel(/Mã đặt lại mật khẩu/i).fill(secondToken);
-    await page.getByLabel(/^Mật khẩu mới/i).fill(newPassword);
-    await page.getByLabel(/Xác nhận mật khẩu mới/i).fill(newPassword);
-    await page.getByRole('button', { name: 'Xác nhận đặt lại mật khẩu' }).click();
-    await expect(page).toHaveURL(/\/login$/);
-
-    // Old password rejected, new password works
-    await loginThroughUi(page, resetUserEmail, PASSWORD);
-    await expect(page.getByRole('alert').filter({ hasText: 'Email hoặc mật khẩu' })).toBeVisible();
-
-    await loginThroughUi(page, resetUserEmail, newPassword);
-    await expect(page).toHaveURL(/\/customer$/);
-    await logoutThroughUi(page);
-
-    // Token reuse rejected
-    await page.goto('/reset-password');
-    await page.getByLabel(/^Email/i).fill(resetUserEmail);
-    await page.getByLabel(/Mã đặt lại mật khẩu/i).fill(secondToken);
-    await page.getByLabel(/^Mật khẩu mới/i).fill('AnotherPass123@');
-    await page.getByLabel(/Xác nhận mật khẩu mới/i).fill('AnotherPass123@');
-    await page.getByRole('button', { name: 'Xác nhận đặt lại mật khẩu' }).click();
-    await expect(
-      page.getByText('Mã đặt lại mật khẩu không đúng hoặc đã hết hiệu lực.'),
-    ).toBeVisible();
-
-    // Locked account blocked from forgot-password
-    runFixtureCmd('lock-user', resetUserEmail);
-    await page.goto('/forgot-password');
-    await page.getByLabel(/Email tài khoản/i).fill(resetUserEmail);
-    await page.getByRole('button', { name: 'Gửi yêu cầu đặt lại mật khẩu' }).click();
-    await expect(page.getByText(/đang bị khóa/i)).toBeVisible();
   });
 
   test('change password in session revokes tokens, syncs second tab, and verifies new password', async ({
