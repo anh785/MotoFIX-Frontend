@@ -181,4 +181,40 @@
   .stepLabel {
     font-size: 10px;
   }
+
+  /* Keep the provider's request dialog inside the viewport even with long identifiers. */
+  :has(> [role='dialog'] > div > .modalBody) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [role='dialog']:has(> div > .modalBody) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-height: calc(100dvh - 2 * var(--space-4));
+    padding: var(--space-4);
+    overflow: hidden;
+  }
+
+  [role='dialog']:has(> div > .modalBody) > div:not(:has(> .modalBody)) {
+    flex-shrink: 0;
+  }
+
+  [role='dialog'] > div:has(> .modalBody) {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modalRow {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .modalRow strong,
+  .dtoLimitNote {
+    overflow-wrap: anywhere;
+  }
 }
