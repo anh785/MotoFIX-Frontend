@@ -97,6 +97,17 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
     'Không có báo giá phát sinh đang chờ để hủy bỏ.',
   'Booking not found': 'Không tìm thấy đơn cứu hộ.',
   'Quote not found': 'Không tìm thấy báo giá.',
+  'Payment method is required': 'Vui lòng chọn phương thức thanh toán.',
+  'This booking has already been reviewed': 'Bạn đã đánh giá đơn cứu hộ này trước đó.',
+  'Booking has no assigned provider to review': 'Đơn này chưa có thợ được phân công để đánh giá.',
+  'Điểm đánh giá (rating) phải từ 1 đến 5': 'Điểm đánh giá phải là số nguyên từ 1 đến 5 sao.',
+  'Điểm đánh giá rating không được để trống': 'Vui lòng chọn số sao đánh giá.',
+  'Rating tối thiểu là 1': 'Điểm đánh giá tối thiểu là 1 sao.',
+  'Rating tối đa là 5': 'Điểm đánh giá tối đa là 5 sao.',
+  'Thời hạn đánh giá cho đơn cứu hộ đã kết thúc (tối đa 168 giờ sau khi hoàn tất thanh toán)':
+    'Thời hạn đánh giá cho đơn cứu hộ đã kết thúc (tối đa 168 giờ sau khi hoàn tất thanh toán).',
+  'Lịch sử đơn chỉ bao gồm các đơn đã kết thúc (COMPLETED hoặc CANCELLED)':
+    'Lịch sử đơn chỉ hỗ trợ lọc các đơn đã hoàn thành hoặc đã hủy.',
   'Vui lòng đăng nhập để gửi tin nhắn': 'Vui lòng đăng nhập để gửi tin nhắn.',
   'Vui lòng đăng nhập để xem lịch sử trò chuyện': 'Vui lòng đăng nhập để xem lịch sử trò chuyện.',
   'Bạn không có quyền tham gia trò chuyện trong đơn này':

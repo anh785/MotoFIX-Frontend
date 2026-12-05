@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Send, X } from 'lucide-react';
 import { useFieldArray, useForm } from 'react-hook-form';
@@ -67,8 +67,14 @@ export function QuoteEditorForm({
     defaultValues: buildDefaultValues(baseQuote),
   });
 
+  const prevBaseQuoteIdRef = useRef<string | null>(baseQuote?.id ?? null);
+
   useEffect(() => {
-    reset(buildDefaultValues(baseQuote));
+    const nextId = baseQuote?.id ?? null;
+    if (prevBaseQuoteIdRef.current !== nextId) {
+      prevBaseQuoteIdRef.current = nextId;
+      reset(buildDefaultValues(baseQuote));
+    }
   }, [baseQuote, reset]);
 
   const { fields, append, remove } = useFieldArray({

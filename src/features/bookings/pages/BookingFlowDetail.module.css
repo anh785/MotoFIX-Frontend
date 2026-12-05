@@ -244,6 +244,143 @@
   color: var(--text);
 }
 
+.paidItems {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.paidItem {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.paidItem:last-child {
+  border-bottom: 0;
+}
+
+.paidItemIcon {
+  color: var(--success);
+}
+
+.paidItemAmount {
+  font-weight: 700;
+  color: var(--success);
+}
+
+.paymentMethodField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paymentMethodLabel {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.paymentMethodSelect {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: var(--white);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.paymentMethodSelect:focus {
+  outline: 2px solid var(--primary-border);
+  border-color: var(--primary);
+}
+
+.doneState {
+  max-width: 520px;
+  width: 100%;
+  margin: 8px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.doneIconCircle {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 9999px;
+  background-color: var(--success-light);
+  color: var(--success);
+}
+
+.doneState h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--success);
+}
+
+.doneSub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--subtext);
+  line-height: 1.5;
+}
+
+.doneSummaryCard {
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--radius);
+  background-color: var(--success-light);
+  border: 1px solid rgba(46, 125, 50, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.doneTotalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.doneTotalRow span {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.doneTotalRow b {
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--success);
+}
+
+.doneMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--subtext);
+}
+
+.doneMetaRow strong {
+  color: var(--text);
+}
+
 @media (max-width: 699px) {
   .flowPanel {
     padding: 16px;

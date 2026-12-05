@@ -1,0 +1,223 @@
+.wrap {
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pageHead {
+  margin-bottom: 2px;
+}
+
+.pageTitle {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.95px;
+  line-height: 1.18;
+  color: var(--text);
+}
+
+.pageSubtitle {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--subtext);
+}
+
+.datePickerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dateLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.dateInput {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--primary-border);
+  background-color: var(--primary-light);
+  color: var(--primary-dark);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.highlightCard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: var(--primary);
+  color: var(--white);
+  padding: 22px 24px 20px;
+  box-shadow: 0 7px 20px rgba(38, 50, 56, 0.14);
+}
+
+.highlightLabel {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.highlightAmount {
+  display: block;
+  margin-top: 8px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: var(--white);
+}
+
+.highlightFoot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.highlightFootItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.listHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.listHeading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.listHeading span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--subtext);
+}
+
+.revenueList {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--white);
+  overflow: hidden;
+}
+
+.revenueRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--border);
+  transition: background-color 0.15s ease;
+}
+
+.revenueRow:last-child {
+  border-bottom: 0;
+}
+
+.revenueRow:hover {
+  background-color: #f8fafc;
+}
+
+.rowLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rowIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  background-color: var(--primary-light);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.rowMain {
+  min-width: 0;
+}
+
+.rowMain b {
+  display: block;
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.rowMain small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--subtext);
+}
+
+.rowRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.rowAmount {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--primary-dark);
+}
+
+.captionNote {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--subtext);
+}
+
+@media (max-width: 699px) {
+  .highlightCard {
+    padding: 20px 18px 18px;
+  }
+
+  .highlightAmount {
+    font-size: 28px;
+  }
+
+  .revenueRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rowRight {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+

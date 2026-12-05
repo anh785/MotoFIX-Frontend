@@ -6,6 +6,7 @@ import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
 import { Button, ConfirmDialog, ErrorState, Skeleton } from '@/components/ui';
 import { FlowChatWidget } from '@/features/chat/components/FlowChatWidget';
+import { usePublicProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import { isProviderSelectedStatus, type ActiveBooking, type QuoteResponse } from '@/types/booking';
@@ -13,6 +14,7 @@ import { BookingFlowHeader } from '../components/BookingFlowHeader';
 import { BookingTrackingPanel } from '../components/BookingTrackingPanel';
 import { QuoteCard } from '../components/QuoteCard';
 import { QuoteHistoryModal } from '../components/QuoteHistoryModal';
+import { ReviewBlock } from '../components/ReviewBlock';
 import {
   useAcceptQuoteMutation,
   useBookingQuotes,
@@ -26,6 +28,11 @@ import {
   findAcceptedQuote,
   findPendingQuote,
 } from '../utils/bookingRules';
+import {
+  formatBackendDateTime,
+  formatPaymentMethodLabel,
+  formatShortBookingCode,
+} from '../utils/phase08Utils';
 import styles from './BookingFlowDetail.module.css';
 
 export interface CustomerBookingDetailPageProps {
@@ -54,6 +61,10 @@ export function CustomerBookingDetailPage({
   const locationQuery = useBookingProviderLocation(booking.id, trackingAllowed);
   const routeQuery = useBookingRoute(booking.id, routeAllowed);
   const quotesQuery = useBookingQuotes(booking.id, quotesAllowed, shouldPollFallback);
+  const publicProviderQuery = usePublicProviderProfile(
+    booking.providerId,
+    Boolean(booking.providerId),
+  );
 
   const acceptQuoteMutation = useAcceptQuoteMutation(booking.id);
   const cancelMutation = useCancelBookingMutation(booking.id);
@@ -127,7 +138,11 @@ export function CustomerBookingDetailPage({
   return (
     <FlowLayout title="Chi tiết đơn cứu hộ" backTo="/customer/bookings" backLabel="Về Đơn của tôi">
       <div className={styles.pageWrap}>
-        <BookingFlowHeader booking={booking} role="CUSTOMER" />
+        <BookingFlowHeader
+          booking={booking}
+          role="CUSTOMER"
+          providerProfile={publicProviderQuery.data}
+        />
 
         <section className={styles.flowPanel}>
           {actionError && (
@@ -138,33 +153,84 @@ export function CustomerBookingDetailPage({
           )}
 
           {booking.status === 'CANCELLED' && (
-            <div className={styles.quietBox}>
-              <XCircle size={32} color="var(--danger)" aria-hidden="true" />
-              <h3>Đơn cứu hộ này đã được hủy</h3>
-              <p>Yêu cầu cứu hộ này đã kết thúc và không thể thao tác tiếp.</p>
-              <div className={styles.actionToolsRow} style={{ marginTop: 8 }}>
-                <Button onClick={() => navigate('/customer/rescue')}>Tạo yêu cầu mới</Button>
-                <Button variant="secondary" onClick={() => navigate('/customer/bookings')}>
-                  Về Đơn của tôi
-                </Button>
+            <>
+              <div className={styles.quietBox}>
+                <XCircle size={32} color="var(--danger)" aria-hidden="true" />
+                <h3>Đơn cứu hộ này đã được hủy</h3>
+                <p>Yêu cầu cứu hộ đã kết thúc và không thể thao tác tiếp.</p>
+                <div className={styles.actionToolsRow} style={{ marginTop: 8 }}>
+                  {quotes.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<History size={14} />}
+                      onClick={() => setHistoryOpen(true)}
+                    >
+                      Xem lịch sử báo giá ({quotes.length})
+                    </Button>
+                  )}
+                  <Button onClick={() => navigate('/customer/rescue')}>Tạo yêu cầu mới</Button>
+                  <Button variant="secondary" onClick={() => navigate('/customer/bookings')}>
+                    Về Đơn của tôi
+                  </Button>
+                </div>
               </div>
-            </div>
+              {acceptedQuote && <QuoteCard quote={acceptedQuote} role="CUSTOMER" />}
+            </>
           )}
 
           {booking.status === 'COMPLETED' && (
-            <div className={styles.quietBox}>
-              <CheckCircle2 size={34} color="var(--success)" aria-hidden="true" />
-              <h3>Đơn cứu hộ đã hoàn thành</h3>
-              <p>Cảm ơn bạn đã sử dụng dịch vụ MotoFix.</p>
-              {activeTotalAmount != null && (
-                <div className={styles.paymentHighlight} style={{ width: '100%', maxWidth: 420 }}>
-                  <span>Tổng chi phí thanh toán</span>
-                  <strong>{formatVnd(activeTotalAmount)}</strong>
+            <div className={styles.doneState}>
+              <div className={styles.doneIconCircle} aria-hidden="true">
+                <CheckCircle2 size={38} />
+              </div>
+              <h2>Đã hoàn thành sửa chữa</h2>
+              <p className={styles.doneSub}>
+                Đơn {formatShortBookingCode(booking.id)} đã hoàn tất thanh toán. Cảm ơn bạn đã sử
+                dụng dịch vụ MotoFix.
+              </p>
+
+              <div className={styles.doneSummaryCard}>
+                <div className={styles.doneTotalRow}>
+                  <span>Tổng thanh toán</span>
+                  <b>{activeTotalAmount != null ? formatVnd(activeTotalAmount) : '—'}</b>
+                </div>
+                <div className={styles.doneMetaRow}>
+                  <span>Phương thức</span>
+                  <strong>{formatPaymentMethodLabel(booking.paymentMethod)}</strong>
+                </div>
+                <div className={styles.doneMetaRow}>
+                  <span>Thời điểm hoàn tất</span>
+                  <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
+                </div>
+              </div>
+
+              <ReviewBlock booking={booking} onRefetchBooking={onRefetchBooking} />
+
+              {acceptedQuote && (
+                <div style={{ width: '100%', textAlign: 'left' }}>
+                  <QuoteCard quote={acceptedQuote} role="CUSTOMER" />
                 </div>
               )}
-              <Button variant="secondary" onClick={() => navigate('/customer/bookings')}>
-                Về Đơn của tôi
-              </Button>
+
+              <div className={styles.actionToolsRow} style={{ width: '100%' }}>
+                {quotes.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<History size={14} />}
+                    onClick={() => setHistoryOpen(true)}
+                  >
+                    Xem lịch sử báo giá ({quotes.length})
+                  </Button>
+                )}
+                <Button variant="secondary" onClick={() => navigate('/customer/bookings')}>
+                  Về Đơn của tôi
+                </Button>
+                <Button onClick={() => navigate('/customer/rescue')}>Tạo yêu cầu mới</Button>
+              </div>
             </div>
           )}
 
@@ -341,16 +407,30 @@ export function CustomerBookingDetailPage({
           {booking.status === 'WAITING_PAYMENT' && (
             <>
               <div className={styles.panelHeading}>
-                <h2>Đã sửa chữa xong – Chờ thanh toán</h2>
-                <p>Thợ đã hoàn tất việc sửa chữa theo báo giá đã được chấp nhận.</p>
+                <h2>Thợ đã sửa xong – Chờ thanh toán</h2>
+                <p>Vui lòng kiểm tra xe và thanh toán trực tiếp cho thợ theo báo giá đã duyệt.</p>
               </div>
 
+              {acceptedQuote && acceptedQuote.items.length > 0 && (
+                <div className={styles.paidItems}>
+                  {acceptedQuote.items.map((item) => (
+                    <div key={item.id} className={styles.paidItem}>
+                      <CheckCircle2 size={16} className={styles.paidItemIcon} aria-hidden="true" />
+                      <span>
+                        {item.name} (SL {item.quantity})
+                      </span>
+                      <span className={styles.paidItemAmount}>{formatVnd(item.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className={styles.paymentHighlight}>
-                <span>Số tiền chính thức cần thanh toán</span>
+                <span>Số tiền cần thanh toán</span>
                 <strong>{activeTotalAmount != null ? formatVnd(activeTotalAmount) : '—'}</strong>
                 <p>
-                  Vui lòng kiểm tra xe và thanh toán trực tiếp cho thợ. Trạng thái hoàn tất thanh
-                  toán sẽ được cập nhật khi xác nhận giao dịch.
+                  Tiền mặt hoặc chuyển khoản trực tiếp cho thợ sửa xe. Đang chờ thợ xác nhận đã nhận
+                  tiền để hoàn tất đơn.
                 </p>
               </div>
 

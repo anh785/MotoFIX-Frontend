@@ -28,6 +28,7 @@ import {
   useCompleteBookingMutation,
   useConfirmArrivedMutation,
   useConfirmEnRouteMutation,
+  useConfirmPaymentMutation,
   useCreateInitialQuoteMutation,
   useReviseQuoteMutation,
   useRollbackQuoteMutation,
@@ -45,8 +46,17 @@ import {
   findAcceptedQuote,
   findPendingQuote,
 } from '@/features/bookings/utils/bookingRules';
+import {
+  formatBackendDateTime,
+  formatPaymentMethodLabel,
+  formatShortBookingCode,
+} from '@/features/bookings/utils/phase08Utils';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
-import { isProviderSelectedStatus, type CreateQuotePayload } from '@/types/booking';
+import {
+  isProviderSelectedStatus,
+  type CreateQuotePayload,
+  type PaymentMethod,
+} from '@/types/booking';
 import styles from '@/features/bookings/pages/BookingFlowDetail.module.css';
 
 export function ProviderJobDetailPage() {
@@ -79,6 +89,7 @@ export function ProviderJobDetailPage() {
   const enRouteMutation = useConfirmEnRouteMutation(bookingId ?? '');
   const arrivedMutation = useConfirmArrivedMutation(bookingId ?? '');
   const completeMutation = useCompleteBookingMutation(bookingId ?? '');
+  const confirmPaymentMutation = useConfirmPaymentMutation(bookingId ?? '');
   const createQuoteMutation = useCreateInitialQuoteMutation(bookingId ?? '');
   const reviseQuoteMutation = useReviseQuoteMutation(bookingId ?? '');
   const rollbackMutation = useRollbackQuoteMutation(bookingId ?? '');
@@ -89,12 +100,15 @@ export function ProviderJobDetailPage() {
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [completionOpen, setCompletionOpen] = useState(false);
   const [checkedItemIds, setCheckedItemIds] = useState<string[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [confirmPaymentOpen, setConfirmPaymentOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
   const transitionLockRef = useRef(false);
   const quoteLockRef = useRef(false);
+  const paymentLockRef = useRef(false);
   const cancelLockRef = useRef(false);
 
   if (bookingLoading) {
@@ -254,6 +268,34 @@ export function ProviderJobDetailPage() {
     }
   };
 
+  const handleConfirmPayment = async () => {
+    if (paymentLockRef.current || confirmPaymentMutation.isPending) return;
+    paymentLockRef.current = true;
+    setActionError(null);
+    try {
+      await confirmPaymentMutation.mutateAsync(paymentMethod);
+      setConfirmPaymentOpen(false);
+      toast.success('Đã xác nhận nhận tiền. Đơn cứu hộ đã hoàn tất!');
+    } catch (err) {
+      const apiErr = normalizeApiError(err);
+      setConfirmPaymentOpen(false);
+      setActionError(apiErr.message);
+      toast.error(apiErr.message);
+      if (
+        apiErr.status === 400 ||
+        apiErr.status === 403 ||
+        apiErr.status === 409 ||
+        apiErr.isTimeout ||
+        apiErr.status === 0
+      ) {
+        void refetchBooking();
+        void quotesQuery.refetch();
+      }
+    } finally {
+      paymentLockRef.current = false;
+    }
+  };
+
   const handleConfirmCancel = async () => {
     if (cancelLockRef.current || cancelMutation.isPending) return;
     cancelLockRef.current = true;
@@ -303,30 +345,80 @@ export function ProviderJobDetailPage() {
         )}
 
         {booking.status === 'CANCELLED' && (
-          <div className={styles.quietBox}>
-            <XCircle size={32} color="var(--danger)" aria-hidden="true" />
-            <h3>Công việc đã hủy</h3>
-            <p>Đơn cứu hộ này đã được hủy và kết thúc.</p>
-            <Button variant="secondary" onClick={() => navigate('/provider/bookings')}>
-              Về Đơn của tôi
-            </Button>
-          </div>
+          <>
+            <div className={styles.quietBox}>
+              <XCircle size={32} color="var(--danger)" aria-hidden="true" />
+              <h3>Công việc đã hủy</h3>
+              <p>Đơn cứu hộ này đã được hủy và kết thúc.</p>
+              <div className={styles.actionToolsRow} style={{ marginTop: 8 }}>
+                {quotes.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<History size={14} />}
+                    onClick={() => setHistoryOpen(true)}
+                  >
+                    Lịch sử báo giá ({quotes.length})
+                  </Button>
+                )}
+                <Button variant="secondary" onClick={() => navigate('/provider/bookings')}>
+                  Về Đơn của tôi
+                </Button>
+              </div>
+            </div>
+            {acceptedQuote && <QuoteCard quote={acceptedQuote} role="PROVIDER" />}
+          </>
         )}
 
         {booking.status === 'COMPLETED' && (
-          <div className={styles.quietBox}>
-            <CheckCircle2 size={34} color="var(--success)" aria-hidden="true" />
-            <h3>Công việc đã hoàn tất</h3>
-            <p>Đơn cứu hộ đã hoàn thành đầy đủ quy trình.</p>
-            {activeTotalAmount != null && (
-              <div className={styles.paymentHighlight} style={{ width: '100%', maxWidth: 420 }}>
-                <span>Tổng tiền đã chốt</span>
-                <strong>{formatVnd(activeTotalAmount)}</strong>
+          <div className={styles.doneState}>
+            <div className={styles.doneIconCircle} aria-hidden="true">
+              <CheckCircle2 size={38} />
+            </div>
+            <h2>Đã hoàn thành sửa chữa</h2>
+            <p className={styles.doneSub}>
+              Đơn {formatShortBookingCode(booking.id)} đã xác nhận thanh toán và hoàn tất.
+            </p>
+
+            <div className={styles.doneSummaryCard}>
+              <div className={styles.doneTotalRow}>
+                <span>Tổng tiền đã nhận</span>
+                <b>{activeTotalAmount != null ? formatVnd(activeTotalAmount) : '—'}</b>
+              </div>
+              <div className={styles.doneMetaRow}>
+                <span>Phương thức nhận tiền</span>
+                <strong>{formatPaymentMethodLabel(booking.paymentMethod)}</strong>
+              </div>
+              <div className={styles.doneMetaRow}>
+                <span>Thời điểm xác nhận</span>
+                <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
+              </div>
+            </div>
+
+            {acceptedQuote && (
+              <div style={{ width: '100%', textAlign: 'left' }}>
+                <QuoteCard quote={acceptedQuote} role="PROVIDER" />
               </div>
             )}
-            <Button variant="secondary" onClick={() => navigate('/provider/bookings')}>
-              Về Đơn của tôi
-            </Button>
+
+            <div className={styles.actionToolsRow} style={{ width: '100%' }}>
+              {quotes.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<History size={14} />}
+                  onClick={() => setHistoryOpen(true)}
+                >
+                  Lịch sử báo giá ({quotes.length})
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => navigate('/provider/bookings')}>
+                Về Đơn của tôi
+              </Button>
+              <Button onClick={() => navigate('/provider/revenue')}>Xem doanh thu</Button>
+            </div>
           </div>
         )}
 
@@ -607,14 +699,28 @@ export function ProviderJobDetailPage() {
         {booking.status === 'WAITING_PAYMENT' && (
           <>
             <div className={styles.panelHeading}>
-              <h2>Đã hoàn thành sửa chữa – Chờ thanh toán</h2>
+              <h2>Đã hoàn thành công việc – Chờ xác nhận thanh toán</h2>
               <p>Khách hàng đang ở bước kiểm tra và thanh toán trực tiếp cho bạn.</p>
             </div>
 
+            {acceptedQuote && acceptedQuote.items.length > 0 && (
+              <div className={styles.paidItems}>
+                {acceptedQuote.items.map((item) => (
+                  <div key={item.id} className={styles.paidItem}>
+                    <CheckCircle2 size={16} className={styles.paidItemIcon} aria-hidden="true" />
+                    <span>
+                      {item.name} (SL {item.quantity})
+                    </span>
+                    <span className={styles.paidItemAmount}>{formatVnd(item.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className={styles.paymentHighlight}>
-              <span>Tổng chi phí chính thức</span>
+              <span>Tổng tiền cần thu</span>
               <strong>{activeTotalAmount != null ? formatVnd(activeTotalAmount) : '—'}</strong>
-              <p>Xác nhận nhận thanh toán và hoàn tất đơn sẽ được thực hiện ở bước tiếp theo.</p>
+              <p>Chỉ nhấn xác nhận sau khi bạn đã thực tế nhận đủ số tiền từ khách hàng.</p>
             </div>
 
             {quotesQuery.isLoading ? (
@@ -622,6 +728,33 @@ export function ProviderJobDetailPage() {
             ) : (
               <>
                 {acceptedQuote && <QuoteCard quote={acceptedQuote} role="PROVIDER" />}
+
+                <div className={styles.paymentMethodField}>
+                  <label htmlFor="provider-payment-method" className={styles.paymentMethodLabel}>
+                    Phương thức nhận tiền
+                  </label>
+                  <select
+                    id="provider-payment-method"
+                    className={styles.paymentMethodSelect}
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    disabled={confirmPaymentMutation.isPending}
+                  >
+                    <option value="CASH">Tiền mặt</option>
+                    <option value="BANK_TRANSFER">Chuyển khoản</option>
+                  </select>
+                </div>
+
+                <Button
+                  type="button"
+                  size="lg"
+                  fullWidth
+                  leftIcon={<CheckCircle2 size={18} />}
+                  disabled={confirmPaymentMutation.isPending}
+                  onClick={() => setConfirmPaymentOpen(true)}
+                >
+                  Xác nhận đã nhận tiền
+                </Button>
 
                 <div className={styles.actionToolsRow}>
                   <Button
@@ -633,7 +766,11 @@ export function ProviderJobDetailPage() {
                   >
                     Lịch sử báo giá ({quotes.length})
                   </Button>
-                  <Button type="button" onClick={() => navigate('/provider/bookings')}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => navigate('/provider/bookings')}
+                  >
                     Về Đơn của tôi
                   </Button>
                 </div>
@@ -762,6 +899,17 @@ export function ProviderJobDetailPage() {
           />
         </div>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmPaymentOpen}
+        title="Xác nhận đã nhận tiền"
+        description={`Bạn xác nhận đã nhận ${activeTotalAmount != null ? formatVnd(activeTotalAmount) : 'số tiền thanh toán'} qua ${paymentMethod === 'CASH' ? 'tiền mặt' : 'chuyển khoản'}? Hành động này sẽ hoàn tất booking.`}
+        confirmLabel="Đã nhận tiền"
+        cancelLabel="Kiểm tra lại"
+        loading={confirmPaymentMutation.isPending}
+        onConfirm={() => void handleConfirmPayment()}
+        onCancel={() => setConfirmPaymentOpen(false)}
+      />
 
       <FlowChatWidget booking={booking} role="PROVIDER" />
     </div>

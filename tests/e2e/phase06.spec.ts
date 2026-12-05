@@ -318,17 +318,19 @@ test.describe('Phase 06 LIVE – Two-Context Matching, Live Mapbox Route, Quotes
       expect((await completePromise).status()).toBe(200);
 
       // Both reach WAITING_PAYMENT with 250,000 đ and no cancel buttons; F5 preserves state
-      await expect(providerPage.getByText('Đã hoàn thành sửa chữa – Chờ thanh toán')).toBeVisible({
+      await expect(
+        providerPage.getByText('Đã hoàn thành công việc – Chờ xác nhận thanh toán'),
+      ).toBeVisible({
         timeout: 15_000,
       });
-      await expect(customerPage.getByText('Đã sửa chữa xong – Chờ thanh toán')).toBeVisible({
+      await expect(customerPage.getByText('Thợ đã sửa xong – Chờ thanh toán')).toBeVisible({
         timeout: 15_000,
       });
       await expect(customerPage.getByRole('button', { name: 'Hủy đơn cứu hộ' })).toHaveCount(0);
       await expect(providerPage.getByRole('button', { name: 'Hủy đơn' })).toHaveCount(0);
 
       await customerPage.reload();
-      await expect(customerPage.getByText('Đã sửa chữa xong – Chờ thanh toán')).toBeVisible({
+      await expect(customerPage.getByText('Thợ đã sửa xong – Chờ thanh toán')).toBeVisible({
         timeout: 15_000,
       });
       await expect(customerPage.getByText('Xem lịch sử báo giá (3)')).toBeVisible({

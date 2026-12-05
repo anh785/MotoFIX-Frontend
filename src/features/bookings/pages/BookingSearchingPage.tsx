@@ -35,6 +35,8 @@ import {
   useSelectOfferMutation,
   useTriggerSearchRoundMutation,
 } from '@/features/bookings/hooks/useBookingFlow';
+import { formatBackendDateTime } from '@/features/bookings/utils/phase08Utils';
+import { useProviderReviews } from '@/features/provider/hooks/useProviderData';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import { BOOKING_STATUS_META, type BookingOfferSummary } from '@/types/booking';
 import { cn } from '@/utils/cn';
@@ -113,6 +115,11 @@ export function BookingSearchingPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const selectedProviderReviewsQuery = useProviderReviews(
+    selectedOffer?.providerId,
+    Boolean(selectedOffer?.providerId),
+  );
 
   const countdownVerifiedForRef = useRef<string | null>(null);
   const searchLockRef = useRef(false);
@@ -727,6 +734,64 @@ export function BookingSearchingPage() {
             <div className={styles.summaryRow}>
               <span>Ghi chú của thợ</span>
               <strong>{selectedOffer.note || 'Không có ghi chú'}</strong>
+            </div>
+
+            <div
+              style={{
+                borderTop: '1px solid var(--border)',
+                paddingTop: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>
+                Đánh giá gần đây của khách hàng
+              </strong>
+              {selectedProviderReviewsQuery.isLoading ? (
+                <Skeleton height={54} width="100%" />
+              ) : selectedProviderReviewsQuery.isError ? (
+                <span style={{ fontSize: 12.5, color: 'var(--subtext)' }}>
+                  Không thể tải đánh giá của thợ lúc này.
+                </span>
+              ) : (selectedProviderReviewsQuery.data?.length ?? 0) === 0 ? (
+                <span style={{ fontSize: 12.5, color: 'var(--subtext)' }}>
+                  Thợ chưa có đánh giá nào từ khách hàng.
+                </span>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {(selectedProviderReviewsQuery.data ?? []).slice(0, 3).map((rev) => (
+                    <div
+                      key={rev.id}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 6,
+                        border: '1px solid var(--border)',
+                        backgroundColor: '#f8fafc',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <strong>{rev.customerName || 'Khách hàng'}</strong>
+                        <span style={{ color: '#f59e0b', fontWeight: 700 }}>{rev.rating}/5 ★</span>
+                      </div>
+                      <p style={{ margin: 0, color: 'var(--text)' }}>
+                        {rev.comment?.trim() || 'Khách hàng không để lại nhận xét.'}
+                      </p>
+                      <span style={{ fontSize: 11.5, color: 'var(--subtext)' }}>
+                        {formatBackendDateTime(rev.createdAt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

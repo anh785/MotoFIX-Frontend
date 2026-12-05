@@ -6,6 +6,8 @@ export type BookingTabSyncReason =
   | 'BOOKING_OFFER_SELECTED'
   | 'BOOKING_STATUS_UPDATED'
   | 'BOOKING_QUOTE_UPDATED'
+  | 'BOOKING_PAYMENT_CONFIRMED'
+  | 'BOOKING_REVIEWED'
   | 'BOOKING_CANCELLED';
 
 export interface BookingTabSyncMessage {

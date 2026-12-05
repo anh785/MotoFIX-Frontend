@@ -23,7 +23,12 @@ const PROVIDER_NAV: NavItem[] = [
     to: '/provider/account',
     label: 'Tài khoản',
     icon: <User size={19} />,
-    matchPaths: ['/provider/profile', '/provider/provider-profile', '/provider/change-password'],
+    matchPaths: [
+      '/provider/profile',
+      '/provider/provider-profile',
+      '/provider/reviews',
+      '/provider/change-password',
+    ],
   },
 ];
 
@@ -34,6 +39,7 @@ const PROVIDER_PAGE_TITLES: Record<string, string> = {
   '/provider/account': 'Tài khoản',
   '/provider/profile': 'Thông tin cá nhân',
   '/provider/provider-profile': 'Hồ sơ thợ sửa xe',
+  '/provider/reviews': 'Đánh giá khách hàng',
   '/provider/change-password': 'Đổi mật khẩu',
 };
 

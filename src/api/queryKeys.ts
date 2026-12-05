@@ -51,6 +51,42 @@ export const queryKeys = {
       ['bookings', 'route', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
     messages: (userId: string | undefined, role: UserRole | null, bookingId: string | undefined) =>
       ['bookings', 'messages', userId ?? 'anonymous', role ?? 'none', bookingId ?? 'none'] as const,
+    customerHistoryRoot: (userId: string | undefined, role: UserRole | null) =>
+      ['bookings', 'customer-history', userId ?? 'anonymous', role ?? 'none'] as const,
+    customerHistory: (
+      userId: string | undefined,
+      role: UserRole | null,
+      status: string,
+      page: number,
+      size: number,
+    ) =>
+      [
+        'bookings',
+        'customer-history',
+        userId ?? 'anonymous',
+        role ?? 'none',
+        status,
+        page,
+        size,
+      ] as const,
+    providerHistoryRoot: (userId: string | undefined, role: UserRole | null) =>
+      ['bookings', 'provider-history', userId ?? 'anonymous', role ?? 'none'] as const,
+    providerHistory: (
+      userId: string | undefined,
+      role: UserRole | null,
+      status: string,
+      page: number,
+      size: number,
+    ) =>
+      [
+        'bookings',
+        'provider-history',
+        userId ?? 'anonymous',
+        role ?? 'none',
+        status,
+        page,
+        size,
+      ] as const,
   },
   provider: {
     all: ['provider'] as const,
@@ -84,5 +120,13 @@ export const queryKeys = {
         role ?? 'none',
         offerId ?? 'none',
       ] as const,
+    publicProfile: (providerId: string | undefined) =>
+      ['provider', 'public-profile', providerId ?? 'none'] as const,
+    reviews: (providerId: string | undefined) =>
+      ['provider', 'reviews', providerId ?? 'none'] as const,
+    revenueRoot: (userId: string | undefined, role: UserRole | null) =>
+      ['provider', 'revenue', userId ?? 'anonymous', role ?? 'none'] as const,
+    revenue: (userId: string | undefined, role: UserRole | null, date: string) =>
+      ['provider', 'revenue', userId ?? 'anonymous', role ?? 'none', date] as const,
   },
 } as const;

@@ -296,6 +296,32 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
             }
             break;
           }
+          case 'PAYMENT_CONFIRMED': {
+            const added = store.addNotification(userId, 'CUSTOMER', {
+              id: eventId,
+              eventType: 'PAYMENT_CONFIRMED',
+              title: 'Thanh toán đã được xác nhận',
+              body:
+                parsed.message || 'Đơn cứu hộ đã hoàn tất. Bạn có thể gửi đánh giá cho thợ sửa xe.',
+              bookingId: targetBookingId,
+              role: 'CUSTOMER',
+            });
+            if (added) {
+              toast.success('Thanh toán đã được xác nhận. Bạn có thể đánh giá thợ!', {
+                id: `payment-confirmed-${targetBookingId}`,
+              });
+            }
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.bookings.detail(userId, activeRole, targetBookingId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.bookings.active(userId, activeRole),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.bookings.customerHistoryRoot(userId, activeRole),
+            });
+            break;
+          }
           case 'BOOKING_CANCELLED': {
             const added = store.addNotification(userId, 'CUSTOMER', {
               id: eventId,
@@ -357,7 +383,7 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
         }
       }
     },
-    [status, userId, notifRole, targetBookingId],
+    [status, userId, activeRole, notifRole, targetBookingId, queryClient],
   );
 
   const handleProviderOfferNotification = useCallback(

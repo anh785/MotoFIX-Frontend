@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
+import type { BookingHistoryFilter } from '@/types/booking';
 import type {
   AcceptOfferRequest,
   DeclineOfferRequest,
@@ -14,6 +15,10 @@ import {
   getIncomingOfferDetailApi,
   getIncomingOffersApi,
   getMyProviderProfileApi,
+  getProviderBookingsApi,
+  getProviderRevenueApi,
+  getProviderReviewsApi,
+  getPublicProviderProfileApi,
   registerProviderProfileApi,
   rejectOfferApi,
   updateProviderActiveApi,
@@ -264,5 +269,75 @@ export function useRejectOfferMutation(offerId: string) {
         });
       }
     },
+  });
+}
+
+export function useProviderBookingHistory(
+  filter: BookingHistoryFilter,
+  page: number,
+  size = 10,
+  enabled = true,
+) {
+  const status = useAuthStore((state) => state.status);
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+  const apiStatus = filter === 'ALL' ? undefined : filter;
+
+  return useQuery({
+    queryKey: queryKeys.bookings.providerHistory(user?.id, activeRole, filter, page, size),
+    queryFn: ({ signal }) => getProviderBookingsApi({ status: apiStatus, page, size }, signal),
+    enabled:
+      status === 'authenticated' && Boolean(user?.id) && activeRole === 'PROVIDER' && enabled,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+}
+
+export function useProviderRevenue(date: string, enabled = true) {
+  const status = useAuthStore((state) => state.status);
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useQuery({
+    queryKey: queryKeys.provider.revenue(user?.id, activeRole, date),
+    queryFn: ({ signal }) => getProviderRevenueApi(date, signal),
+    enabled:
+      status === 'authenticated' &&
+      Boolean(user?.id) &&
+      activeRole === 'PROVIDER' &&
+      Boolean(date) &&
+      enabled,
+    staleTime: 15_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+}
+
+export function usePublicProviderProfile(providerId?: string | null, enabled = true) {
+  const status = useAuthStore((state) => state.status);
+
+  return useQuery({
+    queryKey: queryKeys.provider.publicProfile(providerId ?? undefined),
+    queryFn: ({ signal }) => getPublicProviderProfileApi(providerId as string, signal),
+    enabled: status === 'authenticated' && Boolean(providerId) && enabled,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+}
+
+export function useProviderReviews(providerId?: string | null, enabled = true) {
+  const status = useAuthStore((state) => state.status);
+
+  return useQuery({
+    queryKey: queryKeys.provider.reviews(providerId ?? undefined),
+    queryFn: ({ signal }) => getProviderReviewsApi(providerId as string, signal),
+    enabled: status === 'authenticated' && Boolean(providerId) && enabled,
+    staleTime: 20_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 }

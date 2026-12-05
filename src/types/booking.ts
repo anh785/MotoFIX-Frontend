@@ -192,6 +192,7 @@ export type BookingSyncEventType =
   | 'BOOKING_COMPLETED_REPAIR'
   | 'PROVIDER_LOCATION_UPDATED'
   | 'CHAT_MESSAGE'
+  | 'PAYMENT_CONFIRMED'
   | 'BOOKING_CANCELLED';
 
 export interface BookingSyncEvent {
@@ -247,6 +248,55 @@ export const BOOKING_STATUS_META: Record<BookingStatus, { label: string; tone: B
   COMPLETED: { label: 'Đã hoàn thành', tone: 'success' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
 };
+
+export type BookingHistoryStatus = 'COMPLETED' | 'CANCELLED';
+
+export type BookingHistoryFilter = 'ALL' | BookingHistoryStatus;
+
+export interface ConfirmPaymentPayload {
+  method: PaymentMethod;
+}
+
+export interface CreateReviewPayload {
+  rating: number;
+  comment?: string;
+}
+
+export interface ReviewResponse {
+  id: string;
+  bookingId: string;
+  providerId: string;
+  rating: number;
+  comment: string | null;
+  customerName: string | null;
+  createdAt: string;
+}
+
+export interface SpringPage<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  first: boolean;
+  last: boolean;
+}
+
+export interface RawSpringPage<T> {
+  content?: T[] | null;
+  number?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
+  first?: boolean;
+  last?: boolean;
+  page?: {
+    size?: number;
+    number?: number;
+    totalElements?: number;
+    totalPages?: number;
+  };
+}
 
 export const QUOTE_STATUS_META: Record<QuoteStatus, { label: string; tone: BadgeTone }> = {
   PENDING: { label: 'Chờ khách duyệt', tone: 'warning' },

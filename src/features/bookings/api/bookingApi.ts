@@ -1,13 +1,20 @@
 import { httpClient } from '@/api/httpClient';
+import { normalizeSpringPage } from '@/features/bookings/utils/phase08Utils';
 import type {
   ActiveBooking,
+  BookingHistoryStatus,
   BookingOfferSummary,
   BookingProviderLocationResponse,
   BookingRouteResponse,
   CreateBookingPayload,
   CreateQuotePayload,
+  CreateReviewPayload,
+  PaymentMethod,
   QuoteResponse,
+  RawSpringPage,
+  ReviewResponse,
   SearchRoundResponse,
+  SpringPage,
 } from '@/types/booking';
 
 export async function getActiveBookingApi(signal?: AbortSignal): Promise<ActiveBooking | null> {
@@ -160,4 +167,40 @@ export async function acceptQuoteApi(bookingId: string, quoteId: string): Promis
 export async function rollbackQuoteApi(bookingId: string): Promise<QuoteResponse> {
   const response = await httpClient.post<QuoteResponse>(`/bookings/${bookingId}/quotes/rollback`);
   return response.data;
+}
+
+export async function confirmBookingPaymentApi(
+  bookingId: string,
+  method: PaymentMethod,
+): Promise<ActiveBooking> {
+  const response = await httpClient.patch<ActiveBooking>(`/bookings/${bookingId}/payment/confirm`, {
+    method,
+  });
+  return response.data;
+}
+
+export async function createBookingReviewApi(
+  bookingId: string,
+  payload: CreateReviewPayload,
+): Promise<ReviewResponse> {
+  const response = await httpClient.post<ReviewResponse>(`/bookings/${bookingId}/review`, payload);
+  return response.data;
+}
+
+export async function getCustomerBookingsApi(
+  params: { status?: BookingHistoryStatus; page?: number; size?: number },
+  signal?: AbortSignal,
+): Promise<SpringPage<ActiveBooking>> {
+  const page = params.page ?? 0;
+  const size = params.size ?? 10;
+  const response = await httpClient.get<RawSpringPage<ActiveBooking>>('/bookings', {
+    params: {
+      ...(params.status ? { status: params.status } : {}),
+      page,
+      size,
+      sort: 'createdAt,desc',
+    },
+    signal,
+  });
+  return normalizeSpringPage(response.data, page, size);
 }

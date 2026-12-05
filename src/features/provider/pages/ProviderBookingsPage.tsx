@@ -1,28 +1,61 @@
-import { useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
   Clock,
-  History,
   MapPin,
   Wallet,
   Wrench,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
+import { BookingHistorySection } from '@/features/bookings/components/BookingHistorySection';
 import { useActiveBooking } from '@/features/bookings/hooks/useActiveBooking';
+import { usePhase08TabSync } from '@/features/bookings/hooks/useBookingFlow';
 import { useWebSocketStatus } from '@/hooks/useWebSocket';
-import { BOOKING_STATUS_META } from '@/types/booking';
+import { BOOKING_STATUS_META, type BookingHistoryFilter } from '@/types/booking';
 import { cn } from '@/utils/cn';
-import { useAcceptedOffers } from '../hooks/useProviderData';
+import { useAcceptedOffers, useProviderBookingHistory } from '../hooks/useProviderData';
 import { formatDistanceMeters, formatVnd } from '../utils/offerFormat';
 import styles from './ProviderBookingsPage.module.css';
 
+function parseHistoryFilter(raw: string | null): BookingHistoryFilter {
+  if (raw === 'COMPLETED' || raw === 'CANCELLED') return raw;
+  return 'ALL';
+}
+
+function parsePageParam(raw: string | null): number {
+  if (!raw) return 0;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
 export function ProviderBookingsPage() {
-  const [tab, setTab] = useState<'active' | 'history'>('active');
+  usePhase08TabSync();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: 'active' | 'history' = searchParams.get('tab') === 'history' ? 'history' : 'active';
+  const historyFilter = parseHistoryFilter(searchParams.get('status'));
+  const historyPage = parsePageParam(searchParams.get('page'));
+
+  const updateQueryState = (next: {
+    tab?: 'active' | 'history';
+    status?: BookingHistoryFilter;
+    page?: number;
+  }) => {
+    const nextTab = next.tab ?? tab;
+    const status = next.status ?? historyFilter;
+    const page = next.page ?? historyPage;
+    const params: Record<string, string> = {};
+    if (nextTab === 'history') {
+      params.tab = 'history';
+      if (status !== 'ALL') params.status = status;
+      if (page > 0) params.page = String(page);
+    }
+    setSearchParams(params, { replace: true });
+  };
+
   const wsStatus = useWebSocketStatus();
   const shouldPollFallback = wsStatus === 'reconnecting' || wsStatus === 'disconnected';
 
@@ -42,6 +75,12 @@ export function ProviderBookingsPage() {
     refetch: refetchAccepted,
   } = useAcceptedOffers(true, shouldPollFallback);
 
+  const historyQuery = useProviderBookingHistory(
+    tab === 'history' ? historyFilter : 'ALL',
+    tab === 'history' ? historyPage : 0,
+    tab === 'history' ? 10 : 1,
+  );
+
   return (
     <div className={styles.wrap}>
       <div className={styles.pageHead}>
@@ -57,7 +96,7 @@ export function ProviderBookingsPage() {
           role="tab"
           aria-selected={tab === 'active'}
           className={cn(styles.tabBtn, tab === 'active' && styles.tabActive)}
-          onClick={() => setTab('active')}
+          onClick={() => updateQueryState({ tab: 'active' })}
         >
           Đang xử lý
         </button>
@@ -66,9 +105,12 @@ export function ProviderBookingsPage() {
           role="tab"
           aria-selected={tab === 'history'}
           className={cn(styles.tabBtn, tab === 'history' && styles.tabActive)}
-          onClick={() => setTab('history')}
+          onClick={() => updateQueryState({ tab: 'history' })}
         >
-          Lịch sử
+          <span>Lịch sử</span>
+          {historyQuery.data && (
+            <span style={{ marginLeft: 6, fontSize: 12 }}>({historyQuery.data.totalElements})</span>
+          )}
         </button>
       </div>
 
@@ -211,13 +253,19 @@ export function ProviderBookingsPage() {
           </Card>
         )
       ) : (
-        <Card padding="lg">
-          <EmptyState
-            icon={<History size={28} />}
-            title="Lịch sử đơn sửa chữa"
-            description="Danh sách chi tiết các đơn đã hoàn thành hoặc đã hủy của thợ sẽ được cập nhật ở giai đoạn tiếp theo."
-          />
-        </Card>
+        <BookingHistorySection
+          role="PROVIDER"
+          filter={historyFilter}
+          page={historyPage}
+          data={historyQuery.data}
+          isLoading={historyQuery.isLoading}
+          isFetching={historyQuery.isFetching}
+          isError={historyQuery.isError}
+          error={historyQuery.error}
+          onRetry={() => void historyQuery.refetch()}
+          onFilterChange={(status) => updateQueryState({ tab: 'history', status, page: 0 })}
+          onPageChange={(page) => updateQueryState({ tab: 'history', page })}
+        />
       )}
     </div>
   );

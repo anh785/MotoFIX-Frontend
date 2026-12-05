@@ -96,6 +96,16 @@ public class FixtureTool {
                 case "seed-chat-messages" -> seedChatMessages(c, args[1], args[2], Integer.parseInt(args[3]));
                 case "set-booking-status" -> setBookingStatus(c, args[1], args[2]);
                 case "count-fixture-chat" -> countFixtureChat(c);
+                case "seed-completed-booking" -> seedCompletedBooking(
+                    c, args[1], args[2],
+                    Integer.parseInt(args[3]), Integer.parseInt(args[4]),
+                    args[5], Long.parseLong(args[6]),
+                    args.length > 7 && Boolean.parseBoolean(args[7])
+                );
+                case "seed-cancelled-booking" -> seedCancelledBooking(c, args[1], args[2]);
+                case "seed-waiting-payment-booking" -> seedWaitingPaymentBooking(c, args[1], args[2], Long.parseLong(args[3]));
+                case "set-booking-completed-seconds-ago" -> setBookingCompletedSecondsAgo(c, args[1], Long.parseLong(args[2]));
+                case "count-fixture-reviews" -> countFixtureReviews(c);
                 default -> throw new IllegalArgumentException("Unknown cmd: " + args[0]);
             }
         }
@@ -499,11 +509,17 @@ public class FixtureTool {
     }
 
     private static void deleteFixtureBookings(Connection conn, String email) throws Exception {
+        String normalized = email.trim().toLowerCase();
+        try (PreparedStatement psReviews = conn.prepareStatement(
+            "DELETE FROM reviews WHERE booking_id IN (SELECT b.id FROM bookings b JOIN users u ON u.id = b.customer_id WHERE u.email = ?)"
+        )) {
+            psReviews.setString(1, normalized);
+            psReviews.executeUpdate();
+        }
         try (PreparedStatement psChat = conn.prepareStatement(
             "DELETE FROM chat_messages WHERE booking_id IN (SELECT b.id FROM bookings b JOIN users u ON u.id = b.customer_id WHERE u.email = ?) " +
             "OR sender_id IN (SELECT id FROM users WHERE email = ?)"
         )) {
-            String normalized = email.trim().toLowerCase();
             psChat.setString(1, normalized);
             psChat.setString(2, normalized);
             psChat.executeUpdate();
@@ -577,6 +593,12 @@ public class FixtureTool {
     }
 
     private static void cleanup(Connection conn) throws Exception {
+        try (PreparedStatement delReviews = conn.prepareStatement(
+            "DELETE FROM reviews WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
+            "OR provider_id IN (SELECT id FROM provider_profile WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test'))"
+        )) {
+            delReviews.executeUpdate();
+        }
         try (PreparedStatement delChat = conn.prepareStatement(
             "DELETE FROM chat_messages WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
             "OR sender_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')"
@@ -709,6 +731,181 @@ public class FixtureTool {
         try (PreparedStatement ps = conn.prepareStatement(
             "SELECT count(*) FROM chat_messages WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
             "OR sender_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')"
+        ); ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                System.out.println(rs.getLong(1));
+            }
+        }
+    }
+
+    private static void seedCompletedBooking(
+        Connection conn,
+        String customerEmail,
+        String providerEmail,
+        int daysAgoCreated,
+        int daysAgoCompleted,
+        String paymentMethod,
+        long amount,
+        boolean withReview
+    ) throws Exception {
+        String cust = customerEmail.trim().toLowerCase();
+        String prov = providerEmail.trim().toLowerCase();
+        if (!cust.startsWith("e2e.") || !prov.startsWith("e2e.")) {
+            throw new IllegalArgumentException("Refusing to seed non-fixture users");
+        }
+        String bookingId;
+        try (PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO bookings(id, customer_id, provider_id, status, problem_description, address, latitude, longitude, vehicle_brand, vehicle_model, vehicle_license_plate, payment_method, search_round, created_at, updated_at, completed_at) " +
+            "SELECT gen_random_uuid(), c.id, pp.id, 'COMPLETED', 'Thay bugi va bao duong noi E2E Phase08', '227 Nguyen Van Cu, Q.5, TP.HCM', 10.7629, 106.6821, 'Honda', 'Vision', '59X3-88888', ?, 1, " +
+            "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day'), (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day'), (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day') " +
+            "FROM users c, users p JOIN provider_profile pp ON pp.user_id = p.id WHERE lower(c.email) = ? AND lower(p.email) = ? RETURNING id::text"
+        )) {
+            ps.setString(1, paymentMethod);
+            ps.setInt(2, daysAgoCreated);
+            ps.setInt(3, daysAgoCompleted);
+            ps.setInt(4, daysAgoCompleted);
+            ps.setString(5, cust);
+            ps.setString(6, prov);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalStateException("Failed to seed completed booking");
+                bookingId = rs.getString(1);
+            }
+        }
+        String quoteId;
+        try (PreparedStatement psQ = conn.prepareStatement(
+            "INSERT INTO repair_quotes(id, booking_id, version, diagnosis_note, total_amount, status, created_at, responded_at) " +
+            "VALUES (gen_random_uuid(), ?::uuid, 1, 'Sua chua hoan tat E2E', ?, 'ACCEPTED', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day'), (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day')) RETURNING id::text"
+        )) {
+            psQ.setString(1, bookingId);
+            psQ.setLong(2, amount);
+            psQ.setInt(3, daysAgoCreated);
+            psQ.setInt(4, daysAgoCreated);
+            try (ResultSet rs = psQ.executeQuery()) {
+                rs.next();
+                quoteId = rs.getString(1);
+            }
+        }
+        try (PreparedStatement psItem = conn.prepareStatement(
+            "INSERT INTO repair_quote_items(id, quote_id, item_type, name, quantity, unit_price, amount, created_at) " +
+            "VALUES (gen_random_uuid(), ?::uuid, 'PART', 'Phu tung bao duong E2E', 1, ?, ?, (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day'))"
+        )) {
+            psItem.setString(1, quoteId);
+            psItem.setLong(2, amount);
+            psItem.setLong(3, amount);
+            psItem.setInt(4, daysAgoCreated);
+            psItem.executeUpdate();
+        }
+        if (withReview) {
+            try (PreparedStatement psRev = conn.prepareStatement(
+                "INSERT INTO reviews(id, booking_id, provider_id, rating, comment, created_at) " +
+                "SELECT gen_random_uuid(), ?::uuid, provider_id, 5, 'Danh gia mau E2E Phase08', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 day') FROM bookings WHERE id = ?::uuid"
+            )) {
+                psRev.setString(1, bookingId);
+                psRev.setInt(2, daysAgoCompleted);
+                psRev.setString(3, bookingId);
+                psRev.executeUpdate();
+            }
+            try (PreparedStatement psUpd = conn.prepareStatement(
+                "UPDATE provider_profile pp SET rating_count = (SELECT count(*) FROM reviews r WHERE r.provider_id = pp.id), " +
+                "rating_avg = COALESCE((SELECT round(avg(r.rating)::numeric, 1)::real FROM reviews r WHERE r.provider_id = pp.id), 0) " +
+                "WHERE pp.user_id = (SELECT id FROM users WHERE lower(email) = ?)"
+            )) {
+                psUpd.setString(1, prov);
+                psUpd.executeUpdate();
+            }
+        }
+        System.out.print(bookingId);
+    }
+
+    private static void seedCancelledBooking(Connection conn, String customerEmail, String providerEmail) throws Exception {
+        String cust = customerEmail.trim().toLowerCase();
+        String prov = providerEmail.trim().toLowerCase();
+        if (!cust.startsWith("e2e.") || !prov.startsWith("e2e.")) {
+            throw new IllegalArgumentException("Refusing to seed non-fixture users");
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO bookings(id, customer_id, provider_id, status, problem_description, address, latitude, longitude, vehicle_brand, vehicle_model, vehicle_license_plate, search_round, created_at, updated_at) " +
+            "SELECT gen_random_uuid(), c.id, pp.id, 'CANCELLED', 'Don da huy E2E Phase08', '227 Nguyen Van Cu, Q.5, TP.HCM', 10.7629, 106.6821, 'Yamaha', 'Janus', '59B1-77777', 1, " +
+            "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '1 hour', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '1 hour' " +
+            "FROM users c, users p JOIN provider_profile pp ON pp.user_id = p.id WHERE lower(c.email) = ? AND lower(p.email) = ? RETURNING id::text"
+        )) {
+            ps.setString(1, cust);
+            ps.setString(2, prov);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    System.out.print(rs.getString(1));
+                }
+            }
+        }
+    }
+
+    private static void seedWaitingPaymentBooking(
+        Connection conn,
+        String customerEmail,
+        String providerEmail,
+        long amount
+    ) throws Exception {
+        String cust = customerEmail.trim().toLowerCase();
+        String prov = providerEmail.trim().toLowerCase();
+        if (!cust.startsWith("e2e.") || !prov.startsWith("e2e.")) {
+            throw new IllegalArgumentException("Refusing to seed non-fixture users");
+        }
+        String bookingId;
+        try (PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO bookings(id, customer_id, provider_id, status, problem_description, address, latitude, longitude, vehicle_brand, vehicle_model, vehicle_license_plate, search_round, created_at, updated_at) " +
+            "SELECT gen_random_uuid(), c.id, pp.id, 'WAITING_PAYMENT', 'Kiem thu thanh toan bien E2E Phase08', '227 Nguyen Van Cu, Q.5, TP.HCM', 10.7629, 106.6821, 'Honda', 'Winner X', '59C1-55555', 1, " +
+            "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '20 minutes', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '2 minutes' " +
+            "FROM users c, users p JOIN provider_profile pp ON pp.user_id = p.id WHERE lower(c.email) = ? AND lower(p.email) = ? RETURNING id::text"
+        )) {
+            ps.setString(1, cust);
+            ps.setString(2, prov);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalStateException("Failed to seed waiting payment booking");
+                bookingId = rs.getString(1);
+            }
+        }
+        String quoteId;
+        try (PreparedStatement psQ = conn.prepareStatement(
+            "INSERT INTO repair_quotes(id, booking_id, version, diagnosis_note, total_amount, status, created_at, responded_at) " +
+            "VALUES (gen_random_uuid(), ?::uuid, 1, 'Sua phanh truoc E2E', ?, 'ACCEPTED', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '15 minutes', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '14 minutes') RETURNING id::text"
+        )) {
+            psQ.setString(1, bookingId);
+            psQ.setLong(2, amount);
+            try (ResultSet rs = psQ.executeQuery()) {
+                rs.next();
+                quoteId = rs.getString(1);
+            }
+        }
+        try (PreparedStatement psItem = conn.prepareStatement(
+            "INSERT INTO repair_quote_items(id, quote_id, item_type, name, quantity, unit_price, amount, created_at) " +
+            "VALUES (gen_random_uuid(), ?::uuid, 'LABOR', 'Cong sua chua E2E', 1, ?, ?, (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '15 minutes')"
+        )) {
+            psItem.setString(1, quoteId);
+            psItem.setLong(2, amount);
+            psItem.setLong(3, amount);
+            psItem.executeUpdate();
+        }
+        System.out.print(bookingId);
+    }
+
+    private static void setBookingCompletedSecondsAgo(Connection conn, String bookingId, long secondsAgo) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "UPDATE bookings SET completed_at = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 second'), " +
+            "updated_at = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - (? * interval '1 second') " +
+            "WHERE id = ?::uuid AND customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')"
+        )) {
+            ps.setLong(1, secondsAgo);
+            ps.setLong(2, secondsAgo);
+            ps.setString(3, bookingId);
+            int updated = ps.executeUpdate();
+            System.out.println("Updated completed_at for booking " + bookingId + " (rows=" + updated + ")");
+        }
+    }
+
+    private static void countFixtureReviews(Connection conn) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "SELECT count(*) FROM reviews WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test')) " +
+            "OR provider_id IN (SELECT id FROM provider_profile WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'e2e.%@motofix.test'))"
         ); ResultSet rs = ps.executeQuery()) {
             if (rs.next()) {
                 System.out.println(rs.getLong(1));

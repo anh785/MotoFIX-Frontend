@@ -1,5 +1,13 @@
 import { normalizeApiError } from '@/api/errorHandler';
 import { httpClient } from '@/api/httpClient';
+import { normalizeSpringPage } from '@/features/bookings/utils/phase08Utils';
+import type {
+  ActiveBooking,
+  BookingHistoryStatus,
+  RawSpringPage,
+  ReviewResponse,
+  SpringPage,
+} from '@/types/booking';
 import type {
   AcceptOfferRequest,
   DeclineOfferRequest,
@@ -8,6 +16,8 @@ import type {
   ProviderLocationResponse,
   ProviderProfileRequest,
   ProviderProfileResponse,
+  ProviderRevenueResponse,
+  PublicProviderProfileResponse,
   UpdateProviderLocationRequest,
 } from '@/types/provider';
 
@@ -107,4 +117,53 @@ export async function rejectOfferApi(
     payload,
   );
   return response.data;
+}
+
+export async function getProviderBookingsApi(
+  params: { status?: BookingHistoryStatus; page?: number; size?: number },
+  signal?: AbortSignal,
+): Promise<SpringPage<ActiveBooking>> {
+  const page = params.page ?? 0;
+  const size = params.size ?? 10;
+  const response = await httpClient.get<RawSpringPage<ActiveBooking>>('/providers/bookings', {
+    params: {
+      ...(params.status ? { status: params.status } : {}),
+      page,
+      size,
+      sort: 'createdAt,desc',
+    },
+    signal,
+  });
+  return normalizeSpringPage(response.data, page, size);
+}
+
+export async function getProviderRevenueApi(
+  date?: string,
+  signal?: AbortSignal,
+): Promise<ProviderRevenueResponse> {
+  const response = await httpClient.get<ProviderRevenueResponse>('/providers/me/revenue', {
+    params: date ? { date } : undefined,
+    signal,
+  });
+  return response.data;
+}
+
+export async function getPublicProviderProfileApi(
+  providerId: string,
+  signal?: AbortSignal,
+): Promise<PublicProviderProfileResponse> {
+  const response = await httpClient.get<PublicProviderProfileResponse>(`/providers/${providerId}`, {
+    signal,
+  });
+  return response.data;
+}
+
+export async function getProviderReviewsApi(
+  providerId: string,
+  signal?: AbortSignal,
+): Promise<ReviewResponse[]> {
+  const response = await httpClient.get<ReviewResponse[]>(`/providers/${providerId}/reviews`, {
+    signal,
+  });
+  return Array.isArray(response.data) ? response.data : [];
 }

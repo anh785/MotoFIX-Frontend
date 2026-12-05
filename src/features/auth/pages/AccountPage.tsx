@@ -232,19 +232,24 @@ export function AccountPage() {
             </Link>
 
             {providerProfile && (
-              <div className={styles.menuItem} aria-label="Đánh giá của thợ">
+              <Link
+                to="/provider/reviews"
+                className={styles.menuItem}
+                aria-label="Đánh giá của thợ"
+              >
                 <span className={styles.menuIconBox} aria-hidden="true">
                   <Star size={19} />
                 </span>
                 <span className={styles.menuText}>
-                  <span className={styles.menuTitle}>Điểm đánh giá đối tác</span>
+                  <span className={styles.menuTitle}>Đánh giá khách hàng</span>
                   <small className={styles.menuDesc}>
                     {providerProfile.ratingAvg != null
                       ? `${providerProfile.ratingAvg.toFixed(1)} / 5.0 · ${providerProfile.ratingCount} lượt đánh giá`
                       : `Chưa có điểm trung bình · ${providerProfile.ratingCount} lượt đánh giá`}
                   </small>
                 </span>
-              </div>
+                <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
+              </Link>
             )}
           </>
         )}

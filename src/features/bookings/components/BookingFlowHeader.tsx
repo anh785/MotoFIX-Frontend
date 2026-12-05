@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Check, ChevronRight, ClipboardList } from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui';
+import {
+  formatBackendDateTime,
+  formatPaymentMethodLabel,
+} from '@/features/bookings/utils/phase08Utils';
 import { BOOKING_STATUS_META, getBookingFlowStepIndex, type ActiveBooking } from '@/types/booking';
+import type { PublicProviderProfileResponse } from '@/types/provider';
 import { cn } from '@/utils/cn';
 import styles from './BookingFlowHeader.module.css';
 
@@ -10,9 +15,10 @@ const FLOW_STEPS = ['Tìm thợ', 'Thợ đến', 'Khám xe', 'Sửa xe', 'Thanh
 export interface BookingFlowHeaderProps {
   booking: ActiveBooking;
   role: 'CUSTOMER' | 'PROVIDER';
+  providerProfile?: PublicProviderProfileResponse | null;
 }
 
-export function BookingFlowHeader({ booking, role }: BookingFlowHeaderProps) {
+export function BookingFlowHeader({ booking, role, providerProfile }: BookingFlowHeaderProps) {
   const [open, setOpen] = useState(false);
 
   const currentStep = getBookingFlowStepIndex(booking.status);
@@ -103,8 +109,31 @@ export function BookingFlowHeader({ booking, role }: BookingFlowHeaderProps) {
           </div>
           <div className={styles.modalRow}>
             <span>Thời gian tạo</span>
-            <strong>{new Date(booking.createdAt).toLocaleString('vi-VN')}</strong>
+            <strong>{formatBackendDateTime(booking.createdAt)}</strong>
           </div>
+          {booking.status === 'COMPLETED' && (
+            <>
+              <div className={styles.modalRow}>
+                <span>Hoàn tất thanh toán</span>
+                <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
+              </div>
+              <div className={styles.modalRow}>
+                <span>Phương thức thanh toán</span>
+                <strong>{formatPaymentMethodLabel(booking.paymentMethod)}</strong>
+              </div>
+            </>
+          )}
+          {providerProfile && (
+            <div className={styles.modalRow}>
+              <span>Cơ sở thợ sửa xe</span>
+              <strong>
+                {providerProfile.businessName || 'Thợ sửa xe MotoFix'}
+                {providerProfile.ratingAvg != null
+                  ? ` · ${providerProfile.ratingAvg.toFixed(1)}★ (${providerProfile.ratingCount})`
+                  : ''}
+              </strong>
+            </div>
+          )}
 
           {booking.media && booking.media.length > 0 && (
             <div className={styles.mediaSection}>

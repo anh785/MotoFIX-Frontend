@@ -1,18 +1,56 @@
-import { useState } from 'react';
-import { ArrowRight, ClipboardList, History, MapPin, RefreshCw, Wrench } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowRight, ClipboardList, MapPin, RefreshCw, Wrench } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Badge, Button, Card, ErrorState, Skeleton } from '@/components/ui';
+import { BookingHistorySection } from '@/features/bookings/components/BookingHistorySection';
 import { useActiveBooking, useActiveBookingSync } from '@/features/bookings/hooks/useActiveBooking';
-import { BOOKING_STATUS_META } from '@/types/booking';
+import {
+  useCustomerBookingHistory,
+  usePhase08TabSync,
+} from '@/features/bookings/hooks/useBookingFlow';
+import { BOOKING_STATUS_META, type BookingHistoryFilter } from '@/types/booking';
 import { cn } from '@/utils/cn';
 import styles from './CustomerBookingsPage.module.css';
 
 type BookingTab = 'active' | 'history';
 
+function parseHistoryFilter(raw: string | null): BookingHistoryFilter {
+  if (raw === 'COMPLETED' || raw === 'CANCELLED') return raw;
+  return 'ALL';
+}
+
+function parsePageParam(raw: string | null): number {
+  if (!raw) return 0;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
 export function CustomerBookingsPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<BookingTab>('active');
+  const [searchParams, setSearchParams] = useSearchParams();
+  usePhase08TabSync();
+
+  const activeTab: BookingTab = searchParams.get('tab') === 'history' ? 'history' : 'active';
+  const historyFilter = parseHistoryFilter(searchParams.get('status'));
+  const historyPage = parsePageParam(searchParams.get('page'));
+
+  const updateQueryState = (next: {
+    tab?: BookingTab;
+    status?: BookingHistoryFilter;
+    page?: number;
+  }) => {
+    const tab = next.tab ?? activeTab;
+    const status = next.status ?? historyFilter;
+    const page = next.page ?? historyPage;
+    const params: Record<string, string> = {};
+    if (tab === 'history') {
+      params.tab = 'history';
+      if (status !== 'ALL') params.status = status;
+      if (page > 0) params.page = String(page);
+    }
+    setSearchParams(params, { replace: true });
+  };
+
   const {
     data: activeBooking,
     isLoading,
@@ -23,6 +61,12 @@ export function CustomerBookingsPage() {
   } = useActiveBooking();
 
   useActiveBookingSync(activeBooking?.id);
+
+  const historyQuery = useCustomerBookingHistory(
+    activeTab === 'history' ? historyFilter : 'ALL',
+    activeTab === 'history' ? historyPage : 0,
+    activeTab === 'history' ? 10 : 1,
+  );
 
   const vehicleHeading = activeBooking
     ? [
@@ -49,7 +93,7 @@ export function CustomerBookingsPage() {
           role="tab"
           aria-selected={activeTab === 'active'}
           className={cn(styles.tab, activeTab === 'active' && styles.tabActive)}
-          onClick={() => setActiveTab('active')}
+          onClick={() => updateQueryState({ tab: 'active' })}
         >
           <span>Đang xử lý</span>
           {activeBooking && <span className={styles.tabCount}>1</span>}
@@ -60,24 +104,30 @@ export function CustomerBookingsPage() {
           role="tab"
           aria-selected={activeTab === 'history'}
           className={cn(styles.tab, activeTab === 'history' && styles.tabActive)}
-          onClick={() => setActiveTab('history')}
+          onClick={() => updateQueryState({ tab: 'history' })}
         >
           <span>Lịch sử</span>
+          {historyQuery.data && (
+            <span className={styles.tabCount}>{historyQuery.data.totalElements}</span>
+          )}
         </button>
       </div>
 
       <div className={styles.singleBookingArea}>
         {activeTab === 'history' ? (
-          <div className={styles.historyNoticeCard} role="tabpanel" aria-label="Lịch sử đơn">
-            <div className={styles.emptyIconBox} aria-hidden="true">
-              <History size={34} />
-            </div>
-            <h3 className={styles.emptyTitle}>Lịch sử đơn cứu hộ</h3>
-            <p className={styles.historyDesc}>
-              Danh sách các đơn đã hoàn thành hoặc đã hủy sẽ được đồng bộ trực tiếp tại đây khi tính
-              năng tra cứu lịch sử đơn được kết nối.
-            </p>
-          </div>
+          <BookingHistorySection
+            role="CUSTOMER"
+            filter={historyFilter}
+            page={historyPage}
+            data={historyQuery.data}
+            isLoading={historyQuery.isLoading}
+            isFetching={historyQuery.isFetching}
+            isError={historyQuery.isError}
+            error={historyQuery.error}
+            onRetry={() => void historyQuery.refetch()}
+            onFilterChange={(status) => updateQueryState({ tab: 'history', status, page: 0 })}
+            onPageChange={(page) => updateQueryState({ tab: 'history', page })}
+          />
         ) : isLoading ? (
           <Card padding="lg">
             <Skeleton height={16} width="32%" />

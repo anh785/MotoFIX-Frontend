@@ -1,5 +1,5 @@
 import type { UploadedMedia } from './media';
-import type { OfferStatus } from './booking';
+import type { ActiveBooking, OfferStatus } from './booking';
 
 export type ProviderApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -29,6 +29,24 @@ export interface ProviderProfileResponse {
   ratingCount: number;
   createdAt: string | null;
   updatedAt: string | null;
+}
+
+export interface PublicProviderProfileResponse {
+  id: string;
+  businessName: string | null;
+  address: string | null;
+  baseLat: number | null;
+  baseLng: number | null;
+  serviceRadiusKm: number | null;
+  ratingAvg: number | null;
+  ratingCount: number;
+}
+
+export interface ProviderRevenueResponse {
+  date: string;
+  totalRevenue: number;
+  totalBookings: number;
+  bookings: ActiveBooking[];
 }
 
 export interface UpdateProviderLocationRequest {

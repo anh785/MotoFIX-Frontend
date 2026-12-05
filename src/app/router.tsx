@@ -95,6 +95,11 @@ const ProviderRevenuePage = lazy(() =>
     default: m.ProviderRevenuePage,
   })),
 );
+const ProviderReviewsPage = lazy(() =>
+  import('@/features/provider/pages/ProviderReviewsPage').then((m) => ({
+    default: m.ProviderReviewsPage,
+  })),
+);
 const WorkspaceHomePage = lazy(() =>
   import('./pages/WorkspaceHomePage').then((m) => ({ default: m.WorkspaceHomePage })),
 );
@@ -153,6 +158,7 @@ export function AppRoutes() {
               <Route path="revenue" element={<ProviderRevenuePage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="provider-profile" element={<ProviderProfilePage />} />
+              <Route path="reviews" element={<ProviderReviewsPage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="change-password" element={<ChangePasswordPage />} />
               <Route path="*" element={<Navigate to="/provider" replace />} />

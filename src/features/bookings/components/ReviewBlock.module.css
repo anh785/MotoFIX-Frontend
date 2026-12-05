@@ -1,0 +1,155 @@
+.reviewSection {
+  width: 100%;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: var(--white);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reviewHeading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.deadlineNote {
+  font-size: 13px;
+  color: var(--subtext);
+  margin: 0;
+}
+
+.infoBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background-color: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-dark);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.infoSuccess {
+  background-color: var(--success-light);
+  border-color: rgba(46, 125, 50, 0.25);
+  color: var(--success);
+}
+
+.infoMuted {
+  background-color: #f8fafc;
+  border-color: var(--border);
+  color: var(--subtext);
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: var(--radius);
+  background-color: var(--danger-light);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.starsInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.starBtn {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: var(--white);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.starBtn:hover,
+.starBtn:focus-visible {
+  border-color: #f59e0b;
+  color: #f59e0b;
+  outline: 2px solid rgba(245, 158, 11, 0.22);
+  outline-offset: 1px;
+}
+
+.starSelected {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+  color: #f59e0b;
+}
+
+.ratingCaption {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-left: 4px;
+}
+
+.commentField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.commentLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.commentInput {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: var(--white);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text);
+  resize: vertical;
+  min-height: 82px;
+}
+
+.commentInput:focus {
+  outline: 2px solid var(--primary-border);
+  border-color: var(--primary);
+}
+
+.submittedBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: #f8fafc;
+}
+
+.submittedStars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f59e0b;
+}
+
