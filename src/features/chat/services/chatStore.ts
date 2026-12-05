@@ -12,9 +12,13 @@ export interface ChatStoreState {
   sessionKey: string | null;
   unreadByBooking: Record<string, number>;
   openChatBookingId: string | null;
+  nearBottomByBooking: Record<string, boolean>;
+  windowFocused: boolean;
   seenMessageIds: Record<string, true>;
   ensureSession: (userId: string | undefined, role: UserRole | null) => void;
   setOpenChatBooking: (bookingId: string | null) => void;
+  setChatViewportNearBottom: (bookingId: string, nearBottom: boolean) => void;
+  setWindowFocused: (focused: boolean) => void;
   markSeenMessageIds: (
     userId: string | undefined,
     role: UserRole | null,
@@ -38,6 +42,8 @@ const initialState = {
   sessionKey: null as string | null,
   unreadByBooking: {} as Record<string, number>,
   openChatBookingId: null as string | null,
+  nearBottomByBooking: {} as Record<string, boolean>,
+  windowFocused: true,
   seenMessageIds: {} as Record<string, true>,
 };
 
@@ -56,6 +62,23 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
 
   setOpenChatBooking: (bookingId) => {
     set({ openChatBookingId: bookingId });
+  },
+
+  setChatViewportNearBottom: (bookingId, nearBottom) => {
+    if (!bookingId) return;
+    set((state) => {
+      if (state.nearBottomByBooking[bookingId] === nearBottom) return state;
+      return {
+        nearBottomByBooking: {
+          ...state.nearBottomByBooking,
+          [bookingId]: nearBottom,
+        },
+      };
+    });
+  },
+
+  setWindowFocused: (focused) => {
+    set((state) => (state.windowFocused === focused ? state : { windowFocused: focused }));
   },
 
   markSeenMessageIds: (userId, role, ids) => {
@@ -110,7 +133,12 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
 
     const isOwnMessage = message.senderId === userId;
     const isTabVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
-    const isActivelyViewing = state.openChatBookingId === message.bookingId && isTabVisible;
+    const isNearBottom = state.nearBottomByBooking[message.bookingId] ?? true;
+    const isActivelyViewing =
+      state.openChatBookingId === message.bookingId &&
+      isTabVisible &&
+      state.windowFocused &&
+      isNearBottom;
 
     if (isOwnMessage || isActivelyViewing) {
       set({

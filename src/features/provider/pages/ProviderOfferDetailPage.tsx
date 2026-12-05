@@ -31,6 +31,7 @@ import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { isValidCoordinate } from '@/services/mapboxGeocoding';
 import { useAuthStore } from '@/stores/authStore';
 import { resolveActiveRole } from '@/utils/roles';
+import { toSafeHttpUrl } from '@/utils/safeUrl';
 import { getAcceptedOfferDetailApi } from '../api/providerApi';
 import {
   useAcceptedOfferDetail,
@@ -353,17 +354,21 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
               </p>
             ) : (
               <div className={styles.mediaGrid}>
-                {mediaList.map((item, idx) => (
-                  <div key={`${item.url}-${idx}`} className={styles.mediaTile}>
-                    {item.type === 'VIDEO' ? (
-                      <video src={item.url} controls preload="metadata" />
-                    ) : (
-                      <a href={item.url} target="_blank" rel="noreferrer">
-                        <img src={item.url} alt={`Hình ảnh sự cố ${idx + 1}`} />
-                      </a>
-                    )}
-                  </div>
-                ))}
+                {mediaList.map((item, idx) => {
+                  const safeUrl = toSafeHttpUrl(item.url);
+                  if (!safeUrl) return null;
+                  return (
+                    <div key={`${safeUrl}-${idx}`} className={styles.mediaTile}>
+                      {item.type === 'VIDEO' ? (
+                        <video src={safeUrl} controls preload="metadata" />
+                      ) : (
+                        <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                          <img src={safeUrl} alt={`Hình ảnh sự cố ${idx + 1}`} loading="lazy" />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </Card>

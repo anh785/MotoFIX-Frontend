@@ -1,0 +1,79 @@
+# MotoFix Production Reverse Proxy (Same-Origin HTTPS + WSS)
+# Architecture:
+# Browser --HTTPS/WSS--> Nginx --> Static SPA (dist/)
+#                             --> /api -> Spring Boot (127.0.0.1:8080)
+#                             --> /ws  -> Spring Boot WebSocket (127.0.0.1:8080)
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name motofix.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name motofix.example.com;
+
+    # TLS certificates (managed via Let's Encrypt / platform ACM / Cloudflare Origin)
+    ssl_certificate     /etc/ssl/certs/motofix.crt;
+    ssl_certificate_key /etc/ssl/private/motofix.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    root /var/www/motofix/dist;
+    index index.html;
+
+    # Match Spring Boot multipart max-request-size=60MB
+    client_max_body_size 60M;
+
+    # Security headers
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    # Static hashed JS/CSS/images -> long-term immutable browser cache
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Entry HTML -> never cache aggressively so deployments pick up new hashed bundles immediately
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
+
+    # REST API proxy -> Spring Boot Backend
+    location /api/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # WebSocket STOMP endpoint proxy -> Spring Boot Backend (wss:// -> ws://)
+    location /ws {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # SPA fallback for deep links & F5 page refreshes
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

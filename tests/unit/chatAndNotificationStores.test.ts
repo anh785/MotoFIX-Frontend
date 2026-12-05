@@ -100,4 +100,34 @@ describe('Phase 07 chatStore and notificationStore', () => {
     useChatStore.getState().ensureSession('u-cust', 'PROVIDER');
     expect(useChatStore.getState().unreadByBooking).toEqual({});
   });
+
+  it('requires focus and near-bottom viewport before silently marking incoming messages read', () => {
+    const store = useChatStore.getState();
+    store.ensureSession('u-cust', 'CUSTOMER');
+    store.setOpenChatBooking('b-1');
+    store.setWindowFocused(false);
+
+    expect(
+      store.recordIncomingChatMessage('u-cust', 'CUSTOMER', makeIncoming('m-unfocused', 'u-prov')),
+    ).toBe(true);
+    expect(useChatStore.getState().unreadByBooking['b-1']).toBe(1);
+
+    store.setWindowFocused(true);
+    store.setChatViewportNearBottom('b-1', false);
+
+    expect(
+      store.recordIncomingChatMessage(
+        'u-cust',
+        'CUSTOMER',
+        makeIncoming('m-scrolled-up', 'u-prov'),
+      ),
+    ).toBe(true);
+    expect(useChatStore.getState().unreadByBooking['b-1']).toBe(2);
+
+    store.setChatViewportNearBottom('b-1', true);
+    expect(
+      store.recordIncomingChatMessage('u-cust', 'CUSTOMER', makeIncoming('m-active', 'u-prov')),
+    ).toBe(false);
+    expect(useChatStore.getState().unreadByBooking['b-1']).toBe(0);
+  });
 });

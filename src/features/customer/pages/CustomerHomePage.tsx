@@ -231,7 +231,12 @@ export function CustomerHomePage() {
           </ol>
         </div>
 
-        <img src={processScooter} alt="Quy trình cứu hộ MotoFix" className={styles.processImg} />
+        <img
+          src={processScooter}
+          alt="Quy trình cứu hộ MotoFix"
+          loading="lazy"
+          className={styles.processImg}
+        />
       </section>
 
       <section className={styles.supportBox}>

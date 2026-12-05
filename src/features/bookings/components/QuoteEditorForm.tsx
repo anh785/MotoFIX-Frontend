@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Send, X } from 'lucide-react';
 import { useFieldArray, useForm } from 'react-hook-form';
@@ -61,21 +61,27 @@ export function QuoteEditorForm({
     handleSubmit,
     watch,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateQuoteFormValues>({
     resolver: zodResolver(createQuoteSchema),
     defaultValues: buildDefaultValues(baseQuote),
   });
 
   const prevBaseQuoteIdRef = useRef<string | null>(baseQuote?.id ?? null);
+  const [pendingExternalQuote, setPendingExternalQuote] = useState<QuoteResponse | null>(null);
 
   useEffect(() => {
     const nextId = baseQuote?.id ?? null;
     if (prevBaseQuoteIdRef.current !== nextId) {
       prevBaseQuoteIdRef.current = nextId;
-      reset(buildDefaultValues(baseQuote));
+      if (isDirty) {
+        setPendingExternalQuote(baseQuote ?? null);
+      } else {
+        setPendingExternalQuote(null);
+        reset(buildDefaultValues(baseQuote));
+      }
     }
-  }, [baseQuote, reset]);
+  }, [baseQuote, isDirty, reset]);
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -100,6 +106,51 @@ export function QuoteEditorForm({
       onSubmit={(e) => void handleSubmit(onFormSubmit)(e)}
       noValidate
     >
+      {pendingExternalQuote && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '10px 12px',
+            marginBottom: 12,
+            borderRadius: 6,
+            border: '1px solid #bbdefb',
+            backgroundColor: '#e3f2fd',
+            color: '#0d47a1',
+            fontSize: 13,
+          }}
+        >
+          <span>
+            Báo giá trên hệ thống vừa cập nhật (v{pendingExternalQuote.version}). Bản nháp bạn đang
+            nhập vẫn được giữ nguyên.
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                reset(buildDefaultValues(pendingExternalQuote));
+                setPendingExternalQuote(null);
+              }}
+            >
+              Đồng bộ bản mới
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setPendingExternalQuote(null)}
+            >
+              Giữ bản nháp
+            </Button>
+          </div>
+        </div>
+      )}
       <div className={styles.editorHeader}>
         <h3>
           {mode === 'initial'

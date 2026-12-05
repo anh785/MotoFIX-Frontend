@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
 import type { BookingHistoryFilter } from '@/types/booking';
@@ -127,7 +127,17 @@ export function useToggleProviderActiveMutation() {
       }
 
       const updatedProfile = await updateProviderActiveApi(false);
-      providerLocationService.stopTracking();
+      const activeBooking = queryClient.getQueryData<{ status?: string } | null>(
+        queryKeys.bookings.active(user?.id, activeRole),
+      );
+      const hasNonTerminalBooking = Boolean(
+        activeBooking?.status &&
+        activeBooking.status !== 'COMPLETED' &&
+        activeBooking.status !== 'CANCELLED',
+      );
+      if (!hasNonTerminalBooking) {
+        providerLocationService.stopTracking();
+      }
       return updatedProfile;
     },
     onSuccess: (updatedProfile) => {
@@ -306,6 +316,7 @@ export function useProviderBookingHistory(
     enabled:
       status === 'authenticated' && Boolean(user?.id) && activeRole === 'PROVIDER' && enabled,
     staleTime: 15_000,
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
@@ -326,6 +337,7 @@ export function useProviderRevenue(date: string, enabled = true) {
       Boolean(date) &&
       enabled,
     staleTime: 15_000,
+    placeholderData: keepPreviousData,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,

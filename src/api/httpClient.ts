@@ -10,10 +10,13 @@ import {
 } from '@/features/auth/services/sessionSync';
 import { useAuthStore } from '@/stores/authStore';
 import type { LoginResponse } from '@/types/auth';
+import { resolveActiveRole } from '@/utils/roles';
 
 interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
   _epoch?: number;
+  _userId?: string | null;
+  _activeRole?: string | null;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -70,10 +73,13 @@ async function executeRefreshCall(
   startEpoch: number,
   lockEnteredAt: number,
 ): Promise<RefreshOutcome> {
-  // If another tab synced a fresh token while we waited for the Web Lock, reuse it directly
+  // Yield briefly so any BroadcastChannel SESSION_UPDATED message sent just before lock release is processed
+  await delay(20);
   const stateNow = useAuthStore.getState();
+  const syncedAtBeforeCall = getLastRemoteSyncTimestamp();
   if (
-    getLastRemoteSyncTimestamp() > lockEnteredAt &&
+    syncedAtBeforeCall > 0 &&
+    syncedAtBeforeCall >= lockEnteredAt &&
     stateNow.status === 'authenticated' &&
     stateNow.accessToken
   ) {
@@ -104,8 +110,10 @@ async function executeRefreshCall(
       if (apiError.status === 409 && attempt === 0) {
         await delay(250);
         const synced = useAuthStore.getState();
+        const syncedAt = getLastRemoteSyncTimestamp();
         if (
-          getLastRemoteSyncTimestamp() > lockEnteredAt &&
+          syncedAt > 0 &&
+          syncedAt >= lockEnteredAt &&
           synced.status === 'authenticated' &&
           synced.accessToken
         ) {
@@ -119,12 +127,8 @@ async function executeRefreshCall(
         return { ok: false, reason: 'AUTH_INVALID' };
       }
 
-      if (attempt === 0 && apiError.status >= 500) {
-        await delay(150);
-        continue;
-      }
-
-      // Network, timeout, 5xx, or unresolved 409 conflict: transient — do not nuke peer sessions
+      // Do NOT blindly retry on 5xx/timeout/network: the server may have rotated the refresh token
+      // before the error or dropped response occurred, and replaying it triggers reuse detection.
       return { ok: false, reason: 'TRANSIENT' };
     }
   }
@@ -158,6 +162,8 @@ httpClient.interceptors.request.use((config: RetriableRequestConfig) => {
   const state = useAuthStore.getState();
   if (config._epoch === undefined) {
     config._epoch = state.sessionEpoch;
+    config._userId = state.user?.id ?? null;
+    config._activeRole = resolveActiveRole(state.user);
   }
   if (state.accessToken && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${state.accessToken}`;
@@ -170,8 +176,38 @@ httpClient.interceptors.request.use((config: RetriableRequestConfig) => {
   return config;
 });
 
+function isSamePrincipal(
+  reqConfig: RetriableRequestConfig,
+  state = useAuthStore.getState(),
+): boolean {
+  return (
+    state.status === 'authenticated' &&
+    Boolean(state.accessToken) &&
+    state.user?.id === reqConfig._userId &&
+    resolveActiveRole(state.user) === reqConfig._activeRole
+  );
+}
+
 httpClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const reqConfig = response.config as RetriableRequestConfig | undefined;
+    if (reqConfig?._epoch !== undefined && !isAuthLifecycleEndpoint(reqConfig.url)) {
+      const currentState = useAuthStore.getState();
+      if (
+        reqConfig._epoch !== currentState.sessionEpoch &&
+        !isSamePrincipal(reqConfig, currentState)
+      ) {
+        return Promise.reject(
+          new ApiError({
+            status: 0,
+            message: 'Phiên làm việc đã thay đổi.',
+            isCanceled: true,
+          }),
+        );
+      }
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error?.config as RetriableRequestConfig | undefined;
     const status = error?.response?.status as number | undefined;
@@ -182,19 +218,25 @@ httpClient.interceptors.response.use(
       !originalRequest._retry &&
       !isAuthLifecycleEndpoint(originalRequest.url)
     ) {
-      // If session changed (logout, account switch, or role switch) while this request was in flight, ignore it
+      // If session changed while this request was in flight, only replay for the exact same user + role
       const currentState = useAuthStore.getState();
       if (
         originalRequest._epoch !== undefined &&
         originalRequest._epoch !== currentState.sessionEpoch
       ) {
-        if (currentState.status === 'authenticated' && currentState.accessToken) {
+        if (isSamePrincipal(originalRequest, currentState)) {
           originalRequest._retry = true;
           originalRequest._epoch = currentState.sessionEpoch;
           originalRequest.headers.Authorization = `Bearer ${currentState.accessToken}`;
           return httpClient(originalRequest as AxiosRequestConfig);
         }
-        return Promise.reject(normalizeApiError(error));
+        return Promise.reject(
+          new ApiError({
+            status: 0,
+            message: 'Phiên làm việc đã thay đổi.',
+            isCanceled: true,
+          }),
+        );
       }
 
       originalRequest._retry = true;
@@ -202,18 +244,35 @@ httpClient.interceptors.response.use(
       const outcome = await refreshSessionDetailed();
 
       if (outcome.ok) {
-        originalRequest._epoch = useAuthStore.getState().sessionEpoch;
+        const latestState = useAuthStore.getState();
+        if (!isSamePrincipal(originalRequest, latestState)) {
+          return Promise.reject(
+            new ApiError({
+              status: 0,
+              message: 'Phiên làm việc đã thay đổi.',
+              isCanceled: true,
+            }),
+          );
+        }
+        originalRequest._epoch = latestState.sessionEpoch;
         originalRequest.headers.Authorization = `Bearer ${outcome.token}`;
         return httpClient(originalRequest as AxiosRequestConfig);
       }
 
       if (outcome.reason === 'STALE_EPOCH') {
         const latestState = useAuthStore.getState();
-        if (latestState.status === 'authenticated' && latestState.accessToken) {
+        if (isSamePrincipal(originalRequest, latestState)) {
           originalRequest._epoch = latestState.sessionEpoch;
           originalRequest.headers.Authorization = `Bearer ${latestState.accessToken}`;
           return httpClient(originalRequest as AxiosRequestConfig);
         }
+        return Promise.reject(
+          new ApiError({
+            status: 0,
+            message: 'Phiên làm việc đã thay đổi.',
+            isCanceled: true,
+          }),
+        );
       }
 
       if (outcome.reason === 'AUTH_INVALID') {

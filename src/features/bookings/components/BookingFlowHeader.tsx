@@ -8,6 +8,7 @@ import {
 import { BOOKING_STATUS_META, getBookingFlowStepIndex, type ActiveBooking } from '@/types/booking';
 import type { PublicProviderProfileResponse } from '@/types/provider';
 import { cn } from '@/utils/cn';
+import { toSafeHttpUrl } from '@/utils/safeUrl';
 import styles from './BookingFlowHeader.module.css';
 
 const FLOW_STEPS = ['Tìm thợ', 'Thợ đến', 'Khám xe', 'Sửa xe', 'Thanh toán'] as const;
@@ -141,29 +142,31 @@ export function BookingFlowHeader({ booking, role, providerProfile }: BookingFlo
                 Ảnh / video đính kèm ({booking.media.length})
               </span>
               <div className={styles.mediaGrid}>
-                {booking.media.map((m, idx) =>
-                  m.type === 'IMAGE' ? (
+                {booking.media.map((m, idx) => {
+                  const safeUrl = toSafeHttpUrl(m.url);
+                  if (!safeUrl) return null;
+                  return m.type === 'IMAGE' ? (
                     <a
-                      key={`${m.url}-${idx}`}
-                      href={m.url}
+                      key={`${safeUrl}-${idx}`}
+                      href={safeUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={styles.mediaThumb}
                     >
-                      <img src={m.url} alt={`Ảnh sự cố ${idx + 1}`} />
+                      <img src={safeUrl} alt={`Ảnh sự cố ${idx + 1}`} loading="lazy" />
                     </a>
                   ) : (
                     <a
-                      key={`${m.url}-${idx}`}
-                      href={m.url}
+                      key={`${safeUrl}-${idx}`}
+                      href={safeUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={styles.videoLink}
                     >
                       Xem video {idx + 1}
                     </a>
-                  ),
-                )}
+                  );
+                })}
               </div>
             </div>
           )}

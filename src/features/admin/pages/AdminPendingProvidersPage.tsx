@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { formatBackendDateTime } from '@/features/bookings/utils/phase08Utils';
 import type { ProviderProfileResponse } from '@/types/provider';
-import { ProviderReviewModal } from '../components/ProviderReviewModal';
 import { useAdminTabSync, usePendingProviders } from '../hooks/useAdminProviders';
 import styles from './AdminPendingProvidersPage.module.css';
+
+const ProviderReviewModal = lazy(() =>
+  import('../components/ProviderReviewModal').then((m) => ({ default: m.ProviderReviewModal })),
+);
 
 const PAGE_SIZE = 10;
 
@@ -17,10 +20,8 @@ export function AdminPendingProvidersPage() {
   const rawPage = Number(searchParams.get('page') ?? '0');
   const page = Number.isInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
 
-  const { data, isLoading, isFetching, isError, error, refetch } = usePendingProviders(
-    page,
-    PAGE_SIZE,
-  );
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } =
+    usePendingProviders(page, PAGE_SIZE);
   const [selectedProvider, setSelectedProvider] = useState<ProviderProfileResponse | null>(null);
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
 
@@ -29,7 +30,14 @@ export function AdminPendingProvidersPage() {
   const totalPages = Math.max(1, data?.totalPages ?? 1);
 
   useEffect(() => {
-    if (!isLoading && data && page > 0 && data.content.length === 0) {
+    if (
+      !isLoading &&
+      !isFetching &&
+      !isPlaceholderData &&
+      data &&
+      page > 0 &&
+      data.content.length === 0
+    ) {
       const nextPage = Math.max(0, Math.min(page - 1, Math.max(0, data.totalPages - 1)));
       setSearchParams(
         (prev) => {
@@ -40,7 +48,7 @@ export function AdminPendingProvidersPage() {
         { replace: true },
       );
     }
-  }, [data, isLoading, page, setSearchParams]);
+  }, [data, isFetching, isLoading, isPlaceholderData, page, setSearchParams]);
 
   const setPage = (nextPage: number) => {
     setSearchParams(
@@ -260,13 +268,17 @@ export function AdminPendingProvidersPage() {
         </div>
       </Card>
 
-      <ProviderReviewModal
-        provider={selectedProvider}
-        open={Boolean(selectedProvider)}
-        onClose={() => setSelectedProvider(null)}
-        onRefreshPending={() => refetch()}
-        onReconcileNotice={(msg) => setReconcileNotice(msg)}
-      />
+      {selectedProvider && (
+        <Suspense fallback={null}>
+          <ProviderReviewModal
+            provider={selectedProvider}
+            open={Boolean(selectedProvider)}
+            onClose={() => setSelectedProvider(null)}
+            onRefreshPending={() => refetch()}
+            onReconcileNotice={(msg) => setReconcileNotice(msg)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

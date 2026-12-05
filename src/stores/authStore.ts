@@ -49,7 +49,7 @@ export const useAuthStore = create<AuthState>((set) => ({
           currentRole,
         },
         sessionEpoch: state.sessionEpoch + 1,
-        pendingRoleRedirect: null,
+        pendingRoleRedirect: currentRole,
       };
     }),
 

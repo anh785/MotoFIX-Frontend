@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { type IMessage } from '@stomp/stompjs';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { useWebSocketStatus, useWebSocketSubscription } from '@/hooks/useWebSocket';
 import { wsClient } from '@/services/wsClient';
@@ -48,7 +48,11 @@ export function useBookingDetail(bookingId?: string, pollingFallback = false) {
     enabled: status === 'authenticated' && Boolean(user?.id) && Boolean(bookingId),
     staleTime: 10_000,
     refetchOnMount: 'always',
-    refetchInterval: pollingFallback ? 10_000 : false,
+    refetchInterval: (query) => {
+      const st = query.state.data?.status;
+      if (!pollingFallback || st === 'COMPLETED' || st === 'CANCELLED') return false;
+      return 10_000;
+    },
   });
 }
 
@@ -393,6 +397,7 @@ export function useCustomerBookingHistory(
     enabled:
       status === 'authenticated' && Boolean(user?.id) && activeRole === 'CUSTOMER' && enabled,
     staleTime: 15_000,
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
@@ -436,7 +441,10 @@ export function usePhase08TabSync(): void {
  * Targeted STOMP + reconnect + BroadcastChannel synchronization for booking lifecycle.
  * Never triggers full-app invalidation on individual booking events.
  */
-export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback: boolean } {
+export function useBookingRealtimeSync(
+  bookingId?: string,
+  enabled = true,
+): { shouldPollFallback: boolean } {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const activeRole = resolveActiveRole(user);
@@ -549,20 +557,20 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
   );
 
   useWebSocketSubscription(
-    bookingId ? `/topic/bookings/${bookingId}` : null,
+    bookingId && enabled ? `/topic/bookings/${bookingId}` : null,
     handleMessage,
-    Boolean(bookingId),
+    Boolean(bookingId && enabled),
   );
 
   useEffect(() => {
-    if (!bookingId) return;
+    if (!bookingId || !enabled) return;
     return wsClient.onReconnect(() => {
       invalidateBookingQueries(true, true, true);
     });
-  }, [bookingId, invalidateBookingQueries]);
+  }, [bookingId, enabled, invalidateBookingQueries]);
 
   useEffect(() => {
-    if (!bookingId) return;
+    if (!bookingId || !enabled) return;
     return subscribeBookingSync((msg) => {
       if (msg.bookingId === bookingId || msg.type === 'BOOKING_CANCELLED') {
         invalidateBookingQueries(true, true, true);
@@ -587,9 +595,10 @@ export function useBookingRealtimeSync(bookingId?: string): { shouldPollFallback
         });
       }
     });
-  }, [bookingId, invalidateBookingQueries, queryClient, user?.id, activeRole]);
+  }, [bookingId, enabled, invalidateBookingQueries, queryClient, user?.id, activeRole]);
 
-  const shouldPollFallback = wsStatus === 'reconnecting' || wsStatus === 'disconnected';
+  const shouldPollFallback =
+    enabled && (wsStatus === 'reconnecting' || wsStatus === 'disconnected');
 
   return { shouldPollFallback };
 }

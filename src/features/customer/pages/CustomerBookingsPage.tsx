@@ -62,10 +62,12 @@ export function CustomerBookingsPage() {
 
   useActiveBookingSync(activeBooking?.id);
 
+  const historyTotalQuery = useCustomerBookingHistory('ALL', 0, 10);
   const historyQuery = useCustomerBookingHistory(
     activeTab === 'history' ? historyFilter : 'ALL',
     activeTab === 'history' ? historyPage : 0,
-    activeTab === 'history' ? 10 : 1,
+    10,
+    activeTab === 'history',
   );
 
   const vehicleHeading = activeBooking
@@ -107,8 +109,8 @@ export function CustomerBookingsPage() {
           onClick={() => updateQueryState({ tab: 'history' })}
         >
           <span>Lịch sử</span>
-          {historyQuery.data && (
-            <span className={styles.tabCount}>{historyQuery.data.totalElements}</span>
+          {historyTotalQuery.data && (
+            <span className={styles.tabCount}>{historyTotalQuery.data.totalElements}</span>
           )}
         </button>
       </div>

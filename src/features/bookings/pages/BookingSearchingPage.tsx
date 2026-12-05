@@ -13,24 +13,13 @@ import {
   Star,
   Wrench,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
+import { Avatar, Badge, Button, ConfirmDialog, Modal, Skeleton } from '@/components/ui';
 import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  ErrorState,
-  Modal,
-  Skeleton,
-} from '@/components/ui';
-import {
-  useBookingDetail,
   useBookingOffers,
-  useBookingRealtimeSync,
   useCancelBookingMutation,
   useSelectOfferMutation,
   useTriggerSearchRoundMutation,
@@ -38,8 +27,9 @@ import {
 import { formatBackendDateTime } from '@/features/bookings/utils/phase08Utils';
 import { useProviderReviews } from '@/features/provider/hooks/useProviderData';
 import { FlowLayout } from '@/layouts/FlowLayout';
-import { BOOKING_STATUS_META, type BookingOfferSummary } from '@/types/booking';
+import type { ActiveBooking, BookingOfferSummary } from '@/types/booking';
 import { cn } from '@/utils/cn';
+import { toSafeHttpUrl } from '@/utils/safeUrl';
 import styles from './BookingSearchingPage.module.css';
 
 const FLOW_STEPS = ['Tìm thợ', 'Thợ đến', 'Khám xe', 'Sửa xe', 'Thanh toán'];
@@ -83,20 +73,21 @@ function formatCountdown(remainingSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function BookingSearchingPage() {
-  const { bookingId } = useParams<{ bookingId: string }>();
+export interface BookingSearchingPageProps {
+  booking: ActiveBooking;
+  shouldPollFallback: boolean;
+  onRefetchBooking: () => void | Promise<unknown>;
+}
+
+export function BookingSearchingPage({
+  booking,
+  shouldPollFallback,
+  onRefetchBooking: refetchBooking,
+}: BookingSearchingPageProps) {
+  const bookingId = booking.id;
   const navigate = useNavigate();
 
-  const { shouldPollFallback } = useBookingRealtimeSync(bookingId);
-  const {
-    data: booking,
-    isLoading: bookingLoading,
-    isError: bookingError,
-    error: bookingErrObj,
-    refetch: refetchBooking,
-  } = useBookingDetail(bookingId, shouldPollFallback);
-
-  const isSearching = booking?.status === 'SEARCHING';
+  const isSearching = booking.status === 'SEARCHING';
   const {
     data: offers = [],
     isLoading: offersLoading,
@@ -158,82 +149,6 @@ export function BookingSearchingPage() {
     void refetchBooking();
   }, [isSearching, booking, remainingWaitSec, refetchBooking]);
 
-  if (bookingLoading) {
-    return (
-      <FlowLayout title="Đang tìm thợ" backTo="/customer/bookings" backLabel="Về Đơn của tôi">
-        <div className={styles.stateWrap}>
-          <Card padding="lg">
-            <Skeleton height={22} width="45%" />
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Skeleton height={280} width="100%" />
-              <Skeleton height={44} width="100%" />
-            </div>
-          </Card>
-        </div>
-      </FlowLayout>
-    );
-  }
-
-  if (bookingError || !booking) {
-    return (
-      <FlowLayout title="Chi tiết tìm thợ" backTo="/customer/bookings" backLabel="Về Đơn của tôi">
-        <div className={styles.stateWrap}>
-          <Card padding="lg">
-            <ErrorState
-              title="Không thể tải thông tin đơn cứu hộ"
-              description={
-                bookingErrObj
-                  ? normalizeApiError(bookingErrObj).message
-                  : 'Không tìm thấy đơn cứu hộ.'
-              }
-              onRetry={() => void refetchBooking()}
-            />
-          </Card>
-        </div>
-      </FlowLayout>
-    );
-  }
-
-  if (booking.status !== 'SEARCHING') {
-    const statusMeta = BOOKING_STATUS_META[booking.status];
-    return (
-      <FlowLayout
-        title="Trạng thái đơn cứu hộ"
-        backTo="/customer/bookings"
-        backLabel="Về Đơn của tôi"
-      >
-        <div className={styles.stateWrap}>
-          <Card padding="lg" className={styles.statusNoticeCard}>
-            <div className={styles.statusHeaderRow}>
-              <Badge tone={statusMeta.tone} dot>
-                {statusMeta.label}
-              </Badge>
-              <span className={styles.statusCode}>Mã đơn: {booking.id}</span>
-            </div>
-            <h2 className={styles.statusNoticeTitle}>
-              {booking.status === 'CANCELLED'
-                ? 'Đơn cứu hộ này đã được hủy'
-                : 'Đơn cứu hộ đã qua giai đoạn tìm thợ'}
-            </h2>
-            <p className={styles.statusNoticeDesc}>
-              {booking.status === 'CANCELLED'
-                ? 'Bạn có thể tạo yêu cầu cứu hộ mới bất kỳ lúc nào khi cần hỗ trợ.'
-                : 'Trạng thái hiện tại được đồng bộ trực tiếp từ hệ thống. Vui lòng xem chi tiết trong mục Đơn của tôi.'}
-            </p>
-            <div className={styles.statusActions}>
-              <Button onClick={() => navigate('/customer/bookings')}>Về Đơn của tôi</Button>
-              {booking.status === 'CANCELLED' && (
-                <Button variant="secondary" onClick={() => navigate('/customer/rescue')}>
-                  Tạo yêu cầu mới
-                </Button>
-              )}
-            </div>
-          </Card>
-        </div>
-      </FlowLayout>
-    );
-  }
-
   const currentRound = booking.searchRound ?? 1;
   const currentRadiusKm = getRadiusForRound(currentRound, booking.searchRadiusKm);
   const nextRadiusKm = getNextRoundRadius(currentRound);
@@ -284,7 +199,7 @@ export function BookingSearchingPage() {
       const apiErr = normalizeApiError(err);
       setOfferToConfirm(null);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `customer-select-offer-err-${apiErr.status}` });
       if (
         apiErr.status === 400 ||
         apiErr.status === 409 ||
@@ -633,29 +548,31 @@ export function BookingSearchingPage() {
                 Ảnh / video đính kèm ({booking.media.length})
               </span>
               <div className={styles.summaryMediaGrid}>
-                {booking.media.map((m, idx) =>
-                  m.type === 'IMAGE' ? (
+                {booking.media.map((m, idx) => {
+                  const safeUrl = toSafeHttpUrl(m.url);
+                  if (!safeUrl) return null;
+                  return m.type === 'IMAGE' ? (
                     <a
-                      key={`${m.url}-${idx}`}
-                      href={m.url}
+                      key={`${safeUrl}-${idx}`}
+                      href={safeUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={styles.summaryMediaTile}
                     >
-                      <img src={m.url} alt={`Ảnh sự cố ${idx + 1}`} />
+                      <img src={safeUrl} alt={`Ảnh sự cố ${idx + 1}`} loading="lazy" />
                     </a>
                   ) : (
                     <a
-                      key={`${m.url}-${idx}`}
-                      href={m.url}
+                      key={`${safeUrl}-${idx}`}
+                      href={safeUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={styles.summaryVideoLink}
                     >
                       Xem video {idx + 1}
                     </a>
-                  ),
-                )}
+                  );
+                })}
               </div>
             </div>
           )}

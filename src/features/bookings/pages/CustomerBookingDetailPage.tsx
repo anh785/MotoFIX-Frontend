@@ -48,6 +48,7 @@ export function CustomerBookingDetailPage({
 }: CustomerBookingDetailPageProps) {
   const navigate = useNavigate();
 
+  const isTerminal = booking.status === 'COMPLETED' || booking.status === 'CANCELLED';
   const trackingAllowed = canTrackProviderLocation(booking);
   const routeAllowed = canViewBookingRoute(booking, 'CUSTOMER');
   const quotesAllowed =
@@ -60,7 +61,11 @@ export function CustomerBookingDetailPage({
 
   const locationQuery = useBookingProviderLocation(booking.id, trackingAllowed);
   const routeQuery = useBookingRoute(booking.id, routeAllowed);
-  const quotesQuery = useBookingQuotes(booking.id, quotesAllowed, shouldPollFallback);
+  const quotesQuery = useBookingQuotes(
+    booking.id,
+    quotesAllowed,
+    shouldPollFallback && !isTerminal,
+  );
   const publicProviderQuery = usePublicProviderProfile(
     booking.providerId,
     Boolean(booking.providerId),
@@ -95,7 +100,7 @@ export function CustomerBookingDetailPage({
       const apiErr = normalizeApiError(err);
       setQuoteToAccept(null);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `customer-accept-quote-err-${apiErr.status}` });
       if (
         apiErr.status === 400 ||
         apiErr.status === 409 ||
@@ -123,7 +128,7 @@ export function CustomerBookingDetailPage({
       const apiErr = normalizeApiError(err);
       setCancelOpen(false);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `customer-cancel-err-${apiErr.status}` });
       if (apiErr.status === 400 || apiErr.status === 409) {
         onRefetchBooking();
         void quotesQuery.refetch();

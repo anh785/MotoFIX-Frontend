@@ -72,6 +72,7 @@ export function ProviderJobDetailPage() {
     refetch: refetchBooking,
   } = useBookingDetail(bookingId, shouldPollFallback);
 
+  const isTerminal = booking?.status === 'COMPLETED' || booking?.status === 'CANCELLED';
   const trackingAllowed = canTrackProviderLocation(booking);
   const routeAllowed = canViewBookingRoute(booking, 'PROVIDER');
   const quotesAllowed =
@@ -84,7 +85,7 @@ export function ProviderJobDetailPage() {
 
   const locationQuery = useBookingProviderLocation(bookingId, trackingAllowed);
   const routeQuery = useBookingRoute(bookingId, routeAllowed);
-  const quotesQuery = useBookingQuotes(bookingId, quotesAllowed, shouldPollFallback);
+  const quotesQuery = useBookingQuotes(bookingId, quotesAllowed, shouldPollFallback && !isTerminal);
 
   const enRouteMutation = useConfirmEnRouteMutation(bookingId ?? '');
   const arrivedMutation = useConfirmArrivedMutation(bookingId ?? '');
@@ -160,7 +161,7 @@ export function ProviderJobDetailPage() {
     } catch (err) {
       const apiErr = normalizeApiError(err);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-enroute-err-${apiErr.status}` });
       if (apiErr.status === 400 || apiErr.status === 409) {
         void refetchBooking();
       }
@@ -179,7 +180,7 @@ export function ProviderJobDetailPage() {
     } catch (err) {
       const apiErr = normalizeApiError(err);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-arrived-err-${apiErr.status}` });
       if (apiErr.status === 400 || apiErr.status === 409) {
         void refetchBooking();
       }
@@ -207,7 +208,7 @@ export function ProviderJobDetailPage() {
     } catch (err) {
       const apiErr = normalizeApiError(err);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-quote-err-${apiErr.status}` });
       if (
         apiErr.status === 400 ||
         apiErr.status === 409 ||
@@ -235,7 +236,7 @@ export function ProviderJobDetailPage() {
       const apiErr = normalizeApiError(err);
       setRollbackOpen(false);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-rollback-err-${apiErr.status}` });
       if (apiErr.status === 400 || apiErr.status === 409) {
         void refetchBooking();
         void quotesQuery.refetch();
@@ -258,7 +259,7 @@ export function ProviderJobDetailPage() {
       const apiErr = normalizeApiError(err);
       setCompletionOpen(false);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-complete-err-${apiErr.status}` });
       if (apiErr.status === 400 || apiErr.status === 409) {
         void refetchBooking();
         void quotesQuery.refetch();
@@ -280,7 +281,7 @@ export function ProviderJobDetailPage() {
       const apiErr = normalizeApiError(err);
       setConfirmPaymentOpen(false);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-payment-err-${apiErr.status}` });
       if (
         apiErr.status === 400 ||
         apiErr.status === 403 ||
@@ -309,7 +310,7 @@ export function ProviderJobDetailPage() {
       const apiErr = normalizeApiError(err);
       setCancelOpen(false);
       setActionError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `provider-cancel-err-${apiErr.status}` });
       if (apiErr.status === 400 || apiErr.status === 409) {
         void refetchBooking();
         void quotesQuery.refetch();
@@ -505,7 +506,7 @@ export function ProviderJobDetailPage() {
 
             {quotesQuery.isLoading ? (
               <Skeleton height={220} width="100%" />
-            ) : quotesQuery.isError ? (
+            ) : quotesQuery.isError && quotes.length === 0 && !pendingQuote ? (
               <ErrorState
                 title="Không thể tải thông tin báo giá"
                 description={normalizeApiError(quotesQuery.error).message}
@@ -576,7 +577,7 @@ export function ProviderJobDetailPage() {
 
             {quotesQuery.isLoading ? (
               <Skeleton height={220} width="100%" />
-            ) : quotesQuery.isError ? (
+            ) : quotesQuery.isError && quotes.length === 0 ? (
               <ErrorState
                 title="Không thể tải thông tin báo giá"
                 description={normalizeApiError(quotesQuery.error).message}
@@ -584,6 +585,15 @@ export function ProviderJobDetailPage() {
               />
             ) : (
               <>
+                {quotesQuery.isError && (
+                  <div className={styles.attentionBanner} role="alert">
+                    <Info size={17} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                    <span>
+                      Không thể làm mới báo giá ({normalizeApiError(quotesQuery.error).message}). Dữ
+                      liệu bạn đang nhập vẫn được giữ.
+                    </span>
+                  </div>
+                )}
                 {pendingQuote && (
                   <>
                     <div className={styles.attentionBanner} role="alert">

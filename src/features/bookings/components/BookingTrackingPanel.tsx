@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -9,8 +9,11 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { normalizeApiError } from '@/api/errorHandler';
-import { MotoFixRouteMap } from '@/components/map/MotoFixRouteMap';
-import { Badge, Button, ErrorState } from '@/components/ui';
+import { Badge, Button, ErrorState, Skeleton } from '@/components/ui';
+
+const MotoFixRouteMap = lazy(() =>
+  import('@/components/map/MotoFixRouteMap').then((m) => ({ default: m.MotoFixRouteMap })),
+);
 import {
   formatDistanceMeters,
   formatTimeClock,
@@ -129,16 +132,18 @@ export function BookingTrackingPanel({
         </div>
       )}
 
-      <MotoFixRouteMap
-        destination={{ latitude: booking.latitude, longitude: booking.longitude }}
-        providerPosition={
-          providerLocation
-            ? { latitude: providerLocation.latitude, longitude: providerLocation.longitude }
-            : null
-        }
-        routeGeometry={route?.geometry ?? null}
-        lineColor={lineColor}
-      />
+      <Suspense fallback={<Skeleton height={280} width="100%" />}>
+        <MotoFixRouteMap
+          destination={{ latitude: booking.latitude, longitude: booking.longitude }}
+          providerPosition={
+            providerLocation
+              ? { latitude: providerLocation.latitude, longitude: providerLocation.longitude }
+              : null
+          }
+          routeGeometry={route?.geometry ?? null}
+          lineColor={lineColor}
+        />
+      </Suspense>
 
       {routeError && routeErrorMessage && !route ? (
         <ErrorState

@@ -42,6 +42,7 @@ export interface ChatMessagePageResponse extends ChatPageMeta {
 export interface ChatHistoryCache {
   messages: ChatMessageResponse[];
   earliestLoadedPage: number;
+  latestLoadedPage?: number;
   totalPages: number;
   totalElements: number;
   pageSize: number;

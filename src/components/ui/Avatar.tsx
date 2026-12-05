@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/utils/cn';
+import { toSafeAvatarUrl } from '@/utils/safeUrl';
 import styles from './Avatar.module.css';
 
 export interface AvatarProps {
@@ -19,13 +20,15 @@ function getInitials(name?: string | null): string {
 
 export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
   const [imgError, setImgError] = useState(false);
+  const safeSrc = toSafeAvatarUrl(src);
 
   return (
     <span className={cn(styles.avatar, styles[size], className)} aria-label={name || 'Avatar'}>
-      {src && !imgError ? (
+      {safeSrc && !imgError ? (
         <img
-          src={src}
+          src={safeSrc}
           alt={name || 'Avatar'}
+          loading="lazy"
           className={styles.img}
           onError={() => setImgError(true)}
         />

@@ -18,11 +18,54 @@ export interface FetchLatestHistoryResult {
   freshlyFetched: ChatMessageResponse[];
 }
 
+const MAX_RECONNECT_CATCHUP_PAGES = 20;
+
 export async function fetchLatestChatSnapshot(
   bookingId: string,
   existing: ChatHistoryCache | undefined,
   signal?: AbortSignal,
 ): Promise<FetchLatestHistoryResult> {
+  // If we already know the latest page previously loaded, fetch from that boundary forward
+  // so any missed messages (including >50 or crossing a page boundary) are recovered in order.
+  if (existing?.hydratedFromServer) {
+    const inferredLatestPage =
+      existing.latestLoadedPage ??
+      (existing.totalPages > 0 ? existing.totalPages - 1 : existing.earliestLoadedPage);
+    const anchorPage = Math.max(0, inferredLatestPage);
+    const anchorData = await getBookingMessagesApi(bookingId, anchorPage, CHAT_PAGE_SIZE, signal);
+    const totalPages = Math.max(
+      anchorData.totalPages,
+      anchorData.content.length > 0 ? anchorPage + 1 : 0,
+    );
+    const lastPageIndex = Math.max(0, totalPages - 1);
+
+    const startPage = Math.max(anchorPage, lastPageIndex - MAX_RECONNECT_CATCHUP_PAGES + 1);
+    const collected: ChatMessageResponse[] =
+      startPage === anchorPage ? [...anchorData.content] : [];
+    const fetchFrom = startPage === anchorPage ? anchorPage + 1 : startPage;
+
+    for (let page = fetchFrom; page <= lastPageIndex; page += 1) {
+      const pageRes = await getBookingMessagesApi(bookingId, page, CHAT_PAGE_SIZE, signal);
+      collected.push(...pageRes.content);
+    }
+
+    const earliestPage = Math.min(existing.earliestLoadedPage, anchorPage);
+    const messages = mergeChatMessages(existing.messages, collected);
+    return {
+      cache: {
+        messages,
+        earliestLoadedPage: earliestPage,
+        latestLoadedPage: lastPageIndex,
+        totalPages,
+        totalElements: anchorData.totalElements,
+        pageSize: anchorData.size,
+        hasMoreOlder: earliestPage > 0,
+        hydratedFromServer: true,
+      },
+      freshlyFetched: collected,
+    };
+  }
+
   const firstPage = await getBookingMessagesApi(bookingId, 0, CHAT_PAGE_SIZE, signal);
   const totalPages = Math.max(firstPage.totalPages, firstPage.content.length > 0 ? 1 : 0);
 
@@ -32,6 +75,7 @@ export async function fetchLatestChatSnapshot(
       cache: {
         messages,
         earliestLoadedPage: 0,
+        latestLoadedPage: 0,
         totalPages,
         totalElements: firstPage.totalElements,
         pageSize: firstPage.size,
@@ -47,20 +91,16 @@ export async function fetchLatestChatSnapshot(
   const collected = [...lastPage.content];
   const earliestPage = lastPageIndex;
 
-  const normalizedEarliest =
-    existing?.hydratedFromServer && existing.earliestLoadedPage < earliestPage
-      ? existing.earliestLoadedPage
-      : earliestPage;
-
   const messages = mergeChatMessages(existing?.messages ?? [], collected);
   return {
     cache: {
       messages,
-      earliestLoadedPage: normalizedEarliest,
+      earliestLoadedPage: earliestPage,
+      latestLoadedPage: lastPageIndex,
       totalPages,
       totalElements: lastPage.totalElements,
       pageSize: lastPage.size,
-      hasMoreOlder: normalizedEarliest > 0,
+      hasMoreOlder: earliestPage > 0,
       hydratedFromServer: true,
     },
     freshlyFetched: collected,

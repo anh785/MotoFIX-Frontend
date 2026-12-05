@@ -117,7 +117,8 @@ export function VehiclesPage() {
       toast.success('Đã xóa phương tiện');
     } catch (err) {
       setDeletingVehicle(null);
-      toast.error(normalizeApiError(err).message);
+      const apiErr = normalizeApiError(err);
+      toast.error(apiErr.message, { id: `vehicle-del-err-${apiErr.status}` });
     }
   };
 

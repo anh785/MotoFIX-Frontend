@@ -139,7 +139,7 @@ export function ReviewBlock({ booking, onRefetchBooking }: ReviewBlockProps) {
     } catch (err) {
       const apiErr = normalizeApiError(err);
       setFormError(apiErr.message);
-      toast.error(apiErr.message);
+      toast.error(apiErr.message, { id: `review-submit-err-${apiErr.status}` });
       if (
         apiErr.status === 400 ||
         apiErr.status === 403 ||

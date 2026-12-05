@@ -78,4 +78,35 @@ describe('Route Guards', () => {
     );
     expect(screen.getByText('FORBIDDEN_403')).toBeInTheDocument();
   });
+
+  it('redirects to new role home instead of /forbidden while updateRoleSession is pending navigation', () => {
+    useAuthStore.getState().setSession('tok-1', {
+      id: 'u-dual',
+      fullName: 'Dual User',
+      email: 'dual@motofix.vn',
+      roles: ['CUSTOMER', 'PROVIDER'],
+      currentRole: 'PROVIDER',
+      gender: null,
+    });
+
+    useAuthStore.getState().updateRoleSession('tok-2', 'CUSTOMER');
+    expect(useAuthStore.getState().pendingRoleRedirect).toBe('CUSTOMER');
+
+    render(
+      <MemoryRouter initialEntries={['/provider/account']}>
+        <Routes>
+          <Route path="/forbidden" element={<div>FORBIDDEN_403</div>} />
+          <Route path="/customer" element={<div>CUSTOMER_HOME</div>} />
+          <Route element={<ProtectedRoute />}>
+            <Route element={<RoleRoute allowedRoles={['PROVIDER']} />}>
+              <Route path="/provider/account" element={<div>PROVIDER_ACCOUNT</div>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('CUSTOMER_HOME')).toBeInTheDocument();
+    expect(screen.queryByText('FORBIDDEN_403')).not.toBeInTheDocument();
+  });
 });

@@ -75,10 +75,12 @@ export function ProviderBookingsPage() {
     refetch: refetchAccepted,
   } = useAcceptedOffers(true, shouldPollFallback);
 
+  const historyTotalQuery = useProviderBookingHistory('ALL', 0, 10);
   const historyQuery = useProviderBookingHistory(
     tab === 'history' ? historyFilter : 'ALL',
     tab === 'history' ? historyPage : 0,
-    tab === 'history' ? 10 : 1,
+    10,
+    tab === 'history',
   );
 
   return (
@@ -108,8 +110,10 @@ export function ProviderBookingsPage() {
           onClick={() => updateQueryState({ tab: 'history' })}
         >
           <span>Lịch sử</span>
-          {historyQuery.data && (
-            <span style={{ marginLeft: 6, fontSize: 12 }}>({historyQuery.data.totalElements})</span>
+          {historyTotalQuery.data && (
+            <span style={{ marginLeft: 6, fontSize: 12 }}>
+              ({historyTotalQuery.data.totalElements})
+            </span>
           )}
         </button>
       </div>

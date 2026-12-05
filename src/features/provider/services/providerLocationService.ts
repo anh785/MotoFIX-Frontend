@@ -144,6 +144,9 @@ class ProviderLocationCoordinator {
   private latestSample: AcquiredGpsSample | null = null;
   private inFlightSync: Promise<AcquiredGpsSample> | null = null;
   private networkListenersBound = false;
+  private isLeader = false;
+  private leaderAbortController: AbortController | null = null;
+  private leaderReleaseFn: (() => void) | null = null;
 
   acquireFreshPosition(): Promise<AcquiredGpsSample> {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -195,7 +198,7 @@ class ProviderLocationCoordinator {
   };
 
   private handleOnlineOrVisible = () => {
-    if (!this.trackingUserId) return;
+    if (!this.trackingUserId || !this.isLeader) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
@@ -204,7 +207,7 @@ class ProviderLocationCoordinator {
       ? Date.now() - state.lastSyncedAtMs
       : Number.POSITIVE_INFINITY;
     if (ageSinceSync >= 15_000 || state.isStale || state.health === 'error') {
-      void this.syncNow({ forceFresh: true }).catch(() => {
+      void this.syncNow({ forceFresh: false }).catch(() => {
         // Error state already stored for UI banner
       });
     }
@@ -259,7 +262,12 @@ class ProviderLocationCoordinator {
       try {
         let sample = this.latestSample;
         const sampleAge = sample ? Date.now() - sample.recordedAtMs : Number.POSITIVE_INFINITY;
-        if (options.forceFresh || !sample || sampleAge >= 25_000) {
+        if (
+          options.forceFresh ||
+          !sample ||
+          sampleAge >= 15_000 ||
+          sample.accuracyM > GPS_MAX_ACCURACY_M
+        ) {
           sample = await this.acquireFreshPosition();
         }
 
@@ -328,18 +336,15 @@ class ProviderLocationCoordinator {
     return this.inFlightSync;
   }
 
-  startTracking(userId: string): void {
-    if (!userId) return;
-    if (this.trackingUserId === userId && useProviderGpsStore.getState().tracking) {
-      return;
-    }
+  private beginActiveHardwareTracking(userId: string): void {
+    if (this.trackingUserId !== userId) return;
+    this.isLeader = true;
 
-    this.stopTracking();
-    this.trackingUserId = userId;
-    useProviderGpsStore.setState({ tracking: true });
-    this.bindGlobalListeners();
-
-    if (typeof navigator !== 'undefined' && navigator.geolocation?.watchPosition) {
+    if (
+      this.watchId === null &&
+      typeof navigator !== 'undefined' &&
+      navigator.geolocation?.watchPosition
+    ) {
       this.watchId = navigator.geolocation.watchPosition(
         (pos) => {
           try {
@@ -379,27 +384,69 @@ class ProviderLocationCoordinator {
       ? Date.now() - state.lastSyncedAtMs
       : Number.POSITIVE_INFINITY;
     if (ageSinceSync >= 25_000) {
-      void this.syncNow({ forceFresh: true, userId }).catch(() => {
+      void this.syncNow({ forceFresh: false, userId }).catch(() => {
         // Surfaced via store errorMessage
       });
     }
 
-    this.syncTimerId = setInterval(() => {
-      if (!this.trackingUserId) return;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      const cur = useProviderGpsStore.getState();
-      const sincePeerOrOwnSync = cur.lastSyncedAtMs
-        ? Date.now() - cur.lastSyncedAtMs
-        : Number.POSITIVE_INFINITY;
-      if (sincePeerOrOwnSync < 25_000) {
-        return;
-      }
-      void this.syncNow({ forceFresh: true, userId: this.trackingUserId }).catch(() => {
-        // Error surfaced in store
-      });
-    }, GPS_SYNC_INTERVAL_MS);
+    if (this.syncTimerId === null) {
+      this.syncTimerId = setInterval(() => {
+        if (!this.trackingUserId || !this.isLeader) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        const cur = useProviderGpsStore.getState();
+        const sincePeerOrOwnSync = cur.lastSyncedAtMs
+          ? Date.now() - cur.lastSyncedAtMs
+          : Number.POSITIVE_INFINITY;
+        if (sincePeerOrOwnSync < 25_000) {
+          return;
+        }
+        void this.syncNow({ forceFresh: false, userId: this.trackingUserId }).catch(() => {
+          // Error surfaced in store
+        });
+      }, GPS_SYNC_INTERVAL_MS);
+    }
 
-    this.staleCheckTimerId = setInterval(this.refreshStaleBanner, 5_000);
+    if (this.staleCheckTimerId === null) {
+      this.staleCheckTimerId = setInterval(this.refreshStaleBanner, 5_000);
+    }
+  }
+
+  private acquireLeaderTracking(userId: string): void {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (!locks?.request) {
+      this.beginActiveHardwareTracking(userId);
+      return;
+    }
+
+    const abortController = new AbortController();
+    this.leaderAbortController = abortController;
+
+    void locks
+      .request('motofix-provider-gps-leader', { signal: abortController.signal }, async () => {
+        if (abortController.signal.aborted || this.trackingUserId !== userId) {
+          return;
+        }
+        await new Promise<void>((resolve) => {
+          this.leaderReleaseFn = resolve;
+          this.beginActiveHardwareTracking(userId);
+        });
+      })
+      .catch(() => {
+        // Expected AbortError when stopping tracking before acquiring the leader lock
+      });
+  }
+
+  startTracking(userId: string): void {
+    if (!userId) return;
+    if (this.trackingUserId === userId && useProviderGpsStore.getState().tracking) {
+      return;
+    }
+
+    this.stopTracking();
+    this.trackingUserId = userId;
+    useProviderGpsStore.setState({ tracking: true });
+    this.bindGlobalListeners();
+    this.acquireLeaderTracking(userId);
   }
 
   applyPeerGpsSync(data: {
@@ -425,6 +472,14 @@ class ProviderLocationCoordinator {
   }
 
   stopTracking(): void {
+    this.isLeader = false;
+    this.leaderAbortController?.abort();
+    this.leaderAbortController = null;
+    if (this.leaderReleaseFn) {
+      const release = this.leaderReleaseFn;
+      this.leaderReleaseFn = null;
+      release();
+    }
     if (
       this.watchId !== null &&
       typeof navigator !== 'undefined' &&

@@ -1,58 +1,97 @@
 # MotoFIX Frontend
 
-Ứng dụng Frontend chính thức của hệ thống cứu hộ xe máy lưu động **MotoFix**, xây dựng bằng React + TypeScript + Vite.
+Ứng dụng Frontend chính thức của hệ thống cứu hộ xe máy lưu động **MotoFix**, xây dựng bằng React 19 + TypeScript + Vite.
 
 ## Yêu cầu môi trường
 
 - **Node.js**: 22 LTS hoặc 24 LTS (`npm` đi kèm)
-- **Backend**: `IE104-InternetVaCongNgheWeb-Backend` chạy tại `http://localhost:8080`
-- **Database**: Supabase (kết nối qua Spring Boot Backend; Frontend không kết nối trực tiếp Supabase)
+- **Backend**: `IE104-InternetVaCongNgheWeb-Backend` (Spring Boot) chạy tại `http://localhost:8080` khi phát triển
+- **Database & Storage**: Supabase (kết nối hoàn toàn qua Spring Boot Backend; Frontend không giữ service role key hoặc truy cập DB trực tiếp)
 
-## Cài đặt
+## Cài đặt & Cấu hình môi trường
 
 ```bash
 npm install
-```
-
-Sao chép file cấu hình mẫu:
-
-```bash
 cp .env.example .env
 ```
 
-Các biến môi trường mặc định:
+Vite tự động phân tách biến môi trường theo mode:
 
-- `VITE_API_BASE_URL=/api`
-- `VITE_API_TIMEOUT_MS=15000`
-- `VITE_WS_URL=/ws`
-- `VITE_API_PROXY_TARGET=http://localhost:8080`
-- `VITE_WS_PROXY_TARGET=http://localhost:8080`
-- `VITE_MAPBOX_ACCESS_TOKEN=` (chỉ dùng **public token `pk.*`** dành riêng cho Frontend; khuyến nghị giới hạn domain URL trong Mapbox Dashboard, tuyệt đối không đưa `sk.*` xuống Frontend).
-- `VITE_MAPBOX_GEOCODING_PERMANENT=false` (mặc định dùng Temporary Geocoding `permanent=false` cho autocomplete tìm kiếm — miễn phí 100.000 lượt/tháng; theo điều khoản Mapbox, lưu trữ vĩnh viễn kết quả geocoding vào database yêu cầu `permanent=true` trả phí ~\$5/1.000 lượt và tài khoản phải bật Permanent Geocoding, nếu không API sẽ trả `HTTP 429 RATE_LIMIT_EXCEEDED`).
+- `.env.development` (chỉ chứa default không nhạy cảm cho `npm run dev`): `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M=1000`.
+- `.env.production` (chỉ chứa default không nhạy cảm cho `npm run build`): `VITE_API_BASE_URL=/api`, `VITE_WS_URL=/ws`, `VITE_API_TIMEOUT_MS=15000`, `VITE_MAPBOX_GEOCODING_PERMANENT=false`, `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M=100`.
+- `.env` / `.env.*.local` (bị ignore bởi Git): dùng để khai báo `VITE_MAPBOX_ACCESS_TOKEN` cục bộ. **Không** đặt `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M=1000` vào `.env` để tránh ghi đè ngưỡng `100m` của production build.
 
-> Lưu ý: Khi chạy Spring Boot Backend bằng `./mvnw spring-boot:run` hoặc với `SPRING_PROFILES_ACTIVE=dev`, Backend tự động cấu hình CORS cho `http://localhost:5173` và cookie phù hợp với HTTP local. Production vẫn giữ HTTPS + Secure Cookie mặc định.
+Chi tiết các biến môi trường:
 
-## Các lệnh thường dùng
+| Biến                                         | Dev mặc định            | Production mặc định | Ghi chú                                                                                              |
+| -------------------------------------------- | ----------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`                          | `/api`                  | `/api`              | Same-origin qua proxy (`localhost:8080` ở dev, Nginx ở prod)                                         |
+| `VITE_API_TIMEOUT_MS`                        | `15000`                 | `15000`             | Timeout request Axios (ms)                                                                           |
+| `VITE_WS_URL`                                | `/ws`                   | `/ws`               | Tự động nâng cấp thành `wss://<host>/ws` trên HTTPS                                                  |
+| `VITE_API_PROXY_TARGET`                      | `http://localhost:8080` | —                   | Chỉ dùng cho `vite dev` và `vite preview`                                                            |
+| `VITE_WS_PROXY_TARGET`                       | `http://localhost:8080` | —                   | Chỉ dùng cho `vite dev` và `vite preview`                                                            |
+| `VITE_MAPBOX_ACCESS_TOKEN`                   | `pk.*`                  | `pk.*`              | **Chỉ dùng public token `pk.*`**, giới hạn Allowed URLs trên Mapbox Dashboard                        |
+| `VITE_MAPBOX_GEOCODING_PERMANENT`            | `false`                 | `false`             | Temporary Geocoding (`100.000` req/tháng miễn phí). `permanent=true` yêu cầu gói trả phí trên Mapbox |
+| `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M`      | `1000`                  | `100`               | Khớp cấu hình `PROVIDER_LOCATION_MAX_ACCURACY_M` ở Backend                                           |
+| `VITE_SUPPORT_HOTLINE` / `EMAIL` / `ADDRESS` | —                       | —                   | Thông tin hỗ trợ công khai hiển thị ở footer                                                         |
+
+## Lệnh phát triển, Build, Preview & Kiểm thử
 
 ```bash
-# Chạy dev server (http://localhost:5173)
+# 1. Chạy development server (http://localhost:5173)
 npm run dev
 
-# Kiểm tra TypeScript (strict mode)
+# 2. Kiểm tra chất lượng code
 npm run typecheck
-
-# Kiểm tra ESLint
 npm run lint
-
-# Kiểm tra format Prettier
 npm run format:check
 
-# Chạy unit test & component test (Vitest)
+# 3. Chạy unit & component tests (Vitest)
 npm run test
 
-# Chạy End-to-End test (Playwright)
+# 4. Build production (sinh thư mục dist/, sourcemap=false)
+npm run build
+
+# 5. Chạy thử production build cục bộ có proxy /api và /ws tới Backend
+npm run preview -- --port 4173 --strictPort
+
+# 6. Chạy End-to-End tests (Playwright, cần Backend đang chạy)
 npm run test:e2e
 
-# Build production
-npm run build
+# Chạy E2E JWT expiry với Backend khởi động bằng JWT_EXPIRATION=15000
+E2E_WS_EXPIRY=1 npx playwright test tests/e2e/phase04-ws-expiry.spec.ts tests/e2e/phase07-ws-expiry.spec.ts
 ```
+
+## Kiến trúc triển khai Production
+
+Khuyến nghị triển khai **same-origin reverse proxy** (xem mẫu đầy đủ tại `deploy/nginx.conf.example`):
+
+```text
+Browser
+   ↓ HTTPS / WSS
+Reverse Proxy (Nginx / Caddy / Ingress)
+   ├── /*     → Static SPA dist/ (SPA fallback /index.html + cache immutable cho /assets/)
+   ├── /api/* → Spring Boot (:8080)
+   └── /ws    → Spring Boot WebSocket (:8080, Upgrade + Connection: upgrade, timeout >= 3600s)
+                  ↓
+             Supabase (PostgreSQL + Private/Public Storage)
+```
+
+### Lưu ý bảo mật & vận hành
+
+- **Cookie & CORS**:
+  - Với kiến trúc **same-origin**, cấu hình mặc định của Backend (`auth.refresh.cookie.secure=true`, `SameSite=Lax`, `HttpOnly`, header CSRF `X-MotoFix-CSRF: 1`) hoạt động trực tiếp mà không cần nới lỏng CORS cross-site.
+  - Nếu triển khai Frontend và Backend khác domain, bắt buộc cấu hình Backend `AUTH_CORS_ALLOWED_ORIGINS=<https://frontend-domain>`, `AUTH_REFRESH_COOKIE_SECURE=true`, và `AUTH_REFRESH_COOKIE_SAME_SITE=None` để trình duyệt gửi được cookie `motofix_refresh` cho `/api/auth/refresh`.
+- **Source maps**: `vite.config.ts` đặt `build.sourcemap = false` để không lộ mã nguồn TypeScript trên môi trường production.
+- **Giấy tờ xác minh thợ**: Mọi giấy tờ (`provider-documents/...`) tải qua `POST /api/providers/documents` và xem qua Signed URL ngắn hạn theo yêu cầu; không lưu vào `localStorage`/`sessionStorage`, không tự động tải URL ngoài chưa xác minh.
+- **Mapbox Geocoding**: Giữ `VITE_MAPBOX_GEOCODING_PERMANENT=false` trừ khi tài khoản Mapbox đã bật quyền Permanent Geocoding (tránh lỗi `429 RATE_LIMIT_EXCEEDED` và vi phạm điều khoản lưu trữ kết quả Temporary Geocoding).
+
+## Cập nhật phiên bản & Rollback
+
+1. Build bản mới và kiểm tra smoke:
+   ```bash
+   npm ci && npm run typecheck && npm run lint && npm run test && npm run build
+   ```
+2. Lưu bản phát hành theo thư mục phiên bản (ví dụ `/var/www/motofix/releases/<tag>/dist`) và trỏ symlink `/var/www/motofix/current -> releases/<tag>`.
+3. Reload Nginx (`nginx -t && systemctl reload nginx`). Do `index.html` có `Cache-Control: no-cache`, người dùng tải ngay bundle hash mới nhất.
+4. **Rollback khẩn cấp**: trỏ symlink `/var/www/motofix/current` về thư mục release ổn định trước đó và chạy `systemctl reload nginx`.

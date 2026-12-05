@@ -429,10 +429,19 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
     [status, userId, notifRole],
   );
 
+  const isBookingNonTerminal = Boolean(
+    targetBooking && targetBooking.status !== 'COMPLETED' && targetBooking.status !== 'CANCELLED',
+  );
+
   useWebSocketSubscription(
-    targetBookingId && isParticipantRole ? `/topic/bookings/${targetBookingId}` : null,
+    targetBookingId && isParticipantRole && isBookingNonTerminal
+      ? `/topic/bookings/${targetBookingId}`
+      : null,
     handleBookingNotification,
-    status === 'authenticated' && Boolean(targetBookingId) && isParticipantRole,
+    status === 'authenticated' &&
+      Boolean(targetBookingId) &&
+      isParticipantRole &&
+      isBookingNonTerminal,
   );
 
   useWebSocketSubscription(
@@ -454,6 +463,9 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
       return;
     }
     return wsClient.onReconnect(() => {
+      if (useChatStore.getState().openChatBookingId === targetBookingId) {
+        return;
+      }
       void queryClient.invalidateQueries({
         queryKey: queryKeys.bookings.messages(userId, activeRole, targetBookingId),
       });

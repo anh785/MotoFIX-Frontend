@@ -33,6 +33,49 @@ export default defineConfig(({ mode }) => {
     preview: {
       port: 5173,
       strictPort: true,
+      proxy: {
+        '/api': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+        },
+        '/ws': {
+          target: wsProxyTarget,
+          ws: true,
+          changeOrigin: true,
+        },
+      },
+    },
+    build: {
+      sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('mapbox-gl')) return 'mapbox-gl';
+            if (
+              id.includes('react-router-dom') ||
+              id.includes('react-dom') ||
+              id.includes('/react/') ||
+              id.includes('\\react\\') ||
+              id.includes('scheduler')
+            ) {
+              return 'react-vendor';
+            }
+            if (id.includes('@tanstack/react-query')) return 'query-vendor';
+            if (id.includes('@stomp/stompjs')) return 'stomp-vendor';
+            if (
+              id.includes('react-hook-form') ||
+              id.includes('@hookform/resolvers') ||
+              id.includes('/zod/') ||
+              id.includes('\\zod\\')
+            ) {
+              return 'form-vendor';
+            }
+            if (id.includes('lucide-react')) return 'icons-vendor';
+            return undefined;
+          },
+        },
+      },
     },
     test: {
       environment: 'jsdom',

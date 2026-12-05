@@ -213,6 +213,8 @@ export async function performLogin(payload: LoginRequest): Promise<LoginResponse
   });
 
   clearPrivateQueryCache();
+  providerLocationService.resetState();
+  useRescueDraftStore.getState().clearDraft();
   useChatStore.getState().resetChatState();
   useNotificationStore.getState().resetNotifications();
   useAuthStore.getState().setSession(response.accessToken, response.user);

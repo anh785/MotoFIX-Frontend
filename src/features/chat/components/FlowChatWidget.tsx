@@ -48,14 +48,16 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [isNearBottom, setIsNearBottom] = useState(true);
+  const [olderPrependedSeq, setOlderPrependedSeq] = useState(0);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const prevLastMsgIdRef = useRef<string | null>(null);
+  const olderSeqCounterRef = useRef(0);
   const pendingScrollRestoreRef = useRef<{
     prevHeight: number;
     prevTop: number;
-    prevLen: number;
+    targetSeq: number;
   } | null>(null);
 
   const canRead = canReadBookingChat(booking);
@@ -78,16 +80,33 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
     }
   }, [searchParams, setSearchParams, canRead]);
 
-  // Keep store awareness of open chat dialog and mark unread read
+  const markChatActivelyReadIfVisible = useCallback(() => {
+    if (!isOpen || !canRead || !isNearBottom) return;
+    if (typeof document !== 'undefined') {
+      if (document.visibilityState !== 'visible') return;
+      if (typeof document.hasFocus === 'function' && !document.hasFocus()) return;
+    }
+    const store = useChatStore.getState();
+    store.markBookingChatRead(userId, activeRole, booking.id, true);
+    useNotificationStore
+      .getState()
+      .markBookingChatNotificationsRead(userId, activeRole, booking.id, true);
+  }, [isOpen, canRead, isNearBottom, userId, activeRole, booking.id]);
+
+  // Keep store awareness of open chat dialog and active viewport/focus before marking unread read
   useEffect(() => {
     const store = useChatStore.getState();
     store.ensureSession(userId, activeRole);
+    store.setChatViewportNearBottom(booking.id, isNearBottom);
+    const hasFocusNow =
+      typeof document === 'undefined' ||
+      (document.visibilityState === 'visible' &&
+        (typeof document.hasFocus !== 'function' || document.hasFocus()));
+    store.setWindowFocused(hasFocusNow);
+
     if (isOpen && canRead) {
       store.setOpenChatBooking(booking.id);
-      store.markBookingChatRead(userId, activeRole, booking.id, true);
-      useNotificationStore
-        .getState()
-        .markBookingChatNotificationsRead(userId, activeRole, booking.id, true);
+      markChatActivelyReadIfVisible();
     } else if (store.openChatBookingId === booking.id) {
       store.setOpenChatBooking(null);
     }
@@ -97,19 +116,39 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
         useChatStore.getState().setOpenChatBooking(null);
       }
     };
-  }, [isOpen, canRead, userId, activeRole, booking.id]);
+  }, [
+    isOpen,
+    canRead,
+    isNearBottom,
+    userId,
+    activeRole,
+    booking.id,
+    markChatActivelyReadIfVisible,
+  ]);
 
-  // Also clear unread if tab becomes visible while panel is already open
+  // Sync window focus & visibility so background/unfocused tabs only clear unread once actively viewed
   useEffect(() => {
-    if (!isOpen || !canRead) return;
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        useChatStore.getState().markBookingChatRead(userId, activeRole, booking.id, true);
+    if (!isOpen || !canRead || typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    const syncFocusAndRead = () => {
+      const focusedAndVisible =
+        document.visibilityState === 'visible' &&
+        (typeof document.hasFocus !== 'function' || document.hasFocus());
+      useChatStore.getState().setWindowFocused(focusedAndVisible);
+      if (focusedAndVisible) {
+        markChatActivelyReadIfVisible();
       }
     };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [isOpen, canRead, userId, activeRole, booking.id]);
+    document.addEventListener('visibilitychange', syncFocusAndRead);
+    window.addEventListener('focus', syncFocusAndRead);
+    window.addEventListener('blur', syncFocusAndRead);
+    return () => {
+      document.removeEventListener('visibilitychange', syncFocusAndRead);
+      window.removeEventListener('focus', syncFocusAndRead);
+      window.removeEventListener('blur', syncFocusAndRead);
+    };
+  }, [isOpen, canRead, markChatActivelyReadIfVisible]);
 
   const {
     messages,
@@ -138,7 +177,8 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
     if (!el) return;
     el.scrollTop = el.scrollHeight;
     setIsNearBottom(true);
-  }, []);
+    useChatStore.getState().setChatViewportNearBottom(booking.id, true);
+  }, [booking.id]);
 
   // Preserve scroll position after prepending older messages
   useLayoutEffect(() => {
@@ -146,7 +186,7 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
     if (!el) return;
 
     const snap = pendingScrollRestoreRef.current;
-    if (snap && messages.length > snap.prevLen) {
+    if (snap && olderPrependedSeq === snap.targetSeq) {
       const delta = el.scrollHeight - snap.prevHeight;
       el.scrollTop = Math.max(0, snap.prevTop + delta);
       pendingScrollRestoreRef.current = null;
@@ -161,7 +201,7 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
       }
     }
     prevLastMsgIdRef.current = lastId;
-  }, [messages, isOpen, isNearBottom, userId]);
+  }, [messages, isOpen, isNearBottom, userId, olderPrependedSeq]);
 
   useEffect(() => {
     if (isOpen && !isLoading && messages.length > 0 && prevLastMsgIdRef.current === null) {
@@ -172,26 +212,41 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
   const handleLoadOlder = useCallback(async () => {
     const el = listRef.current;
     if (!el || isLoadingOlder || !hasMoreOlder) return;
-    pendingScrollRestoreRef.current = {
-      prevHeight: el.scrollHeight,
-      prevTop: el.scrollTop,
-      prevLen: messages.length,
-    };
+    const prevHeight = el.scrollHeight;
+    const prevTop = el.scrollTop;
     const added = await loadOlderMessages();
-    if (added === 0) {
-      pendingScrollRestoreRef.current = null;
+    if (added > 0) {
+      const nextSeq = ++olderSeqCounterRef.current;
+      pendingScrollRestoreRef.current = {
+        prevHeight,
+        prevTop,
+        targetSeq: nextSeq,
+      };
+      setOlderPrependedSeq(nextSeq);
     }
-  }, [hasMoreOlder, isLoadingOlder, loadOlderMessages, messages.length]);
+  }, [hasMoreOlder, isLoadingOlder, loadOlderMessages]);
 
   const handleScroll = useCallback(() => {
     const el = listRef.current;
     if (!el) return;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setIsNearBottom(distFromBottom <= NEAR_BOTTOM_PX);
+    const nextNearBottom = distFromBottom <= NEAR_BOTTOM_PX;
+    setIsNearBottom(nextNearBottom);
+    useChatStore.getState().setChatViewportNearBottom(booking.id, nextNearBottom);
+    if (nextNearBottom) {
+      markChatActivelyReadIfVisible();
+    }
     if (el.scrollTop <= 24 && hasMoreOlder && !isLoadingOlder && !isLoading) {
       void handleLoadOlder();
     }
-  }, [hasMoreOlder, isLoadingOlder, isLoading, handleLoadOlder]);
+  }, [
+    booking.id,
+    hasMoreOlder,
+    isLoadingOlder,
+    isLoading,
+    handleLoadOlder,
+    markChatActivelyReadIfVisible,
+  ]);
 
   if (!canRead) {
     return null;

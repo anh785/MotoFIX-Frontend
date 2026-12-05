@@ -1,22 +1,49 @@
+import { lazy, Suspense } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
+import { queryKeys } from '@/api/queryKeys';
 import { Card, ErrorState, Skeleton } from '@/components/ui';
 import { useRealtimeNotifications } from '@/features/notifications/hooks/useRealtimeNotifications';
+import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { FlowLayout } from '@/layouts/FlowLayout';
+import { useAuthStore } from '@/stores/authStore';
+import type { ActiveBooking } from '@/types/booking';
+import { resolveActiveRole } from '@/utils/roles';
 import { useBookingDetail, useBookingRealtimeSync } from '../hooks/useBookingFlow';
-import { BookingSearchingPage } from './BookingSearchingPage';
-import { CustomerBookingDetailPage } from './CustomerBookingDetailPage';
+
+const BookingSearchingPage = lazy(() =>
+  import('./BookingSearchingPage').then((m) => ({ default: m.BookingSearchingPage })),
+);
+const CustomerBookingDetailPage = lazy(() =>
+  import('./CustomerBookingDetailPage').then((m) => ({ default: m.CustomerBookingDetailPage })),
+);
 
 export function CustomerBookingPage() {
   const { bookingId } = useParams<{ bookingId: string }>();
-  const { shouldPollFallback } = useBookingRealtimeSync(bookingId);
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+  const wsStatus = useWebSocketStatus();
+
+  const cachedBooking = queryClient.getQueryData<ActiveBooking>(
+    queryKeys.bookings.detail(user?.id, activeRole, bookingId),
+  );
+  const isCachedTerminal =
+    cachedBooking?.status === 'COMPLETED' || cachedBooking?.status === 'CANCELLED';
+
+  const { shouldPollFallback } = useBookingRealtimeSync(bookingId, !isCachedTerminal);
+  const pollActive =
+    !isCachedTerminal &&
+    (shouldPollFallback || wsStatus === 'reconnecting' || wsStatus === 'disconnected');
+
   const {
     data: booking,
     isLoading,
     isError,
     error,
     refetch,
-  } = useBookingDetail(bookingId, shouldPollFallback);
+  } = useBookingDetail(bookingId, pollActive);
 
   useRealtimeNotifications({ booking });
 
@@ -60,15 +87,27 @@ export function CustomerBookingPage() {
     );
   }
 
+  const isTerminal = booking.status === 'COMPLETED' || booking.status === 'CANCELLED';
+
   if (booking.status === 'SEARCHING') {
-    return <BookingSearchingPage />;
+    return (
+      <Suspense fallback={null}>
+        <BookingSearchingPage
+          booking={booking}
+          shouldPollFallback={shouldPollFallback}
+          onRefetchBooking={() => void refetch()}
+        />
+      </Suspense>
+    );
   }
 
   return (
-    <CustomerBookingDetailPage
-      booking={booking}
-      shouldPollFallback={shouldPollFallback}
-      onRefetchBooking={() => void refetch()}
-    />
+    <Suspense fallback={null}>
+      <CustomerBookingDetailPage
+        booking={booking}
+        shouldPollFallback={shouldPollFallback && !isTerminal}
+        onRefetchBooking={() => void refetch()}
+      />
+    </Suspense>
   );
 }

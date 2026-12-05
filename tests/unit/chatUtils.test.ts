@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeChatPage } from '@/features/chat/api/chatApi';
+import { describe, expect, it, vi } from 'vitest';
+import * as chatApi from '@/features/chat/api/chatApi';
+import { fetchLatestChatSnapshot } from '@/features/chat/hooks/useBookingChat';
 import {
   formatChatDateDivider,
   formatChatTime,
@@ -74,7 +75,7 @@ describe('Phase 07 chat utils and rules', () => {
   });
 
   it('normalizes both flat and nested Spring Data Page responses', () => {
-    const nested = normalizeChatPage(
+    const nested = chatApi.normalizeChatPage(
       {
         content: [makeMsg('m-1', '2026-12-04T10:00:00')],
         page: { number: 2, size: 50, totalElements: 120, totalPages: 3 },
@@ -113,5 +114,52 @@ describe('Phase 07 chat utils and rules', () => {
       expect(canSendBookingChat({ status: endedStatus })).toBe(false);
       expect(isBookingChatReadOnly({ status: endedStatus })).toBe(true);
     }
+  });
+
+  it('recovers all missed messages across >50-message page boundaries on reconnect snapshot', async () => {
+    const page0 = Array.from({ length: 50 }, (_, i) =>
+      makeMsg(`m-${i}`, `2026-12-04T10:${String(i).padStart(2, '0')}:00`),
+    );
+    const page1 = Array.from({ length: 50 }, (_, i) =>
+      makeMsg(`m-${50 + i}`, `2026-12-04T11:${String(i).padStart(2, '0')}:00`),
+    );
+    const page2 = [
+      makeMsg('m-100', '2026-12-04T12:00:00'),
+      makeMsg('m-101', '2026-12-04T12:01:00'),
+    ];
+
+    const getSpy = vi.spyOn(chatApi, 'getBookingMessagesApi').mockImplementation(async (_id, p) => {
+      const content = p === 0 ? page0 : p === 1 ? page1 : page2;
+      return {
+        content,
+        number: p ?? 0,
+        size: 50,
+        totalElements: 102,
+        totalPages: 3,
+        first: (p ?? 0) === 0,
+        last: (p ?? 0) === 2,
+        empty: false,
+      };
+    });
+
+    const existing = {
+      messages: page0.slice(0, 48),
+      earliestLoadedPage: 0,
+      latestLoadedPage: 0,
+      totalPages: 1,
+      totalElements: 48,
+      pageSize: 50,
+      hasMoreOlder: false,
+      hydratedFromServer: true,
+    };
+
+    const result = await fetchLatestChatSnapshot('b-1', existing);
+    expect(getSpy).toHaveBeenCalledTimes(3);
+    expect(result.cache.messages).toHaveLength(102);
+    expect(result.cache.latestLoadedPage).toBe(2);
+    expect(result.freshlyFetched.some((m) => m.id === 'm-49')).toBe(true);
+    expect(result.freshlyFetched.some((m) => m.id === 'm-75')).toBe(true);
+    expect(result.freshlyFetched.some((m) => m.id === 'm-101')).toBe(true);
+    getSpy.mockRestore();
   });
 });

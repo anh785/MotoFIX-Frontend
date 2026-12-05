@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AlertCircle, ArrowRight, Clock, Eye, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
@@ -7,9 +7,12 @@ import { useCurrentUserProfile } from '@/features/auth/hooks/useCurrentUserProfi
 import { formatBackendDateTime } from '@/features/bookings/utils/phase08Utils';
 import { useAuthStore } from '@/stores/authStore';
 import type { ProviderProfileResponse } from '@/types/provider';
-import { ProviderReviewModal } from '../components/ProviderReviewModal';
 import { useAdminTabSync, usePendingProviders } from '../hooks/useAdminProviders';
 import styles from './AdminDashboardPage.module.css';
+
+const ProviderReviewModal = lazy(() =>
+  import('../components/ProviderReviewModal').then((m) => ({ default: m.ProviderReviewModal })),
+);
 
 export function AdminDashboardPage() {
   useAdminTabSync();
@@ -234,13 +237,17 @@ export function AdminDashboardPage() {
         )}
       </Card>
 
-      <ProviderReviewModal
-        provider={selectedProvider}
-        open={Boolean(selectedProvider)}
-        onClose={() => setSelectedProvider(null)}
-        onRefreshPending={() => refetch()}
-        onReconcileNotice={(msg) => setReconcileNotice(msg)}
-      />
+      {selectedProvider && (
+        <Suspense fallback={null}>
+          <ProviderReviewModal
+            provider={selectedProvider}
+            open={Boolean(selectedProvider)}
+            onClose={() => setSelectedProvider(null)}
+            onRefreshPending={() => refetch()}
+            onReconcileNotice={(msg) => setReconcileNotice(msg)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

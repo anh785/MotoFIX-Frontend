@@ -1,5 +1,6 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import styles from './Modal.module.css';
 
 export interface ModalProps {
@@ -20,6 +21,9 @@ export function Modal({
   closeDisabled = false,
 }: ModalProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogA11y(open, dialogRef);
 
   useEffect(() => {
     if (!open) return;
@@ -43,7 +47,14 @@ export function Modal({
         }
       }}
     >
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className={styles.head}>
           <h2 id={titleId} className={styles.title}>
             {title}

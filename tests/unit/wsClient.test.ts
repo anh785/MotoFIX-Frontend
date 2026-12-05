@@ -23,10 +23,13 @@ vi.mock('@stomp/stompjs', () => {
           const onConnect = config.onConnect as (() => void) | undefined;
           onConnect?.();
         },
-        deactivate: async function (this: { active: boolean; connected: boolean }) {
+        deactivate: async function (
+          this: { active: boolean; connected: boolean },
+          options?: { force?: boolean },
+        ) {
           this.active = false;
           this.connected = false;
-          await mockDeactivate();
+          await mockDeactivate(options);
         },
         subscribe: mockSubscribe,
       };
@@ -220,5 +223,85 @@ describe('wsClient', () => {
     window.dispatchEvent(new Event('online'));
     await new Promise((r) => setTimeout(r, 15));
     expect(wsClient.getStatus()).toBe('connected');
+  });
+
+  it('transitions to reconnecting on initial connect failure and recovers when online after transient refresh failure', async () => {
+    const { queryClient } = await import('@/api/queryClient');
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const { wsClient } = await import('@/services/wsClient');
+
+    const recoverySpy = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('jwt-recovered-online');
+    wsClient.registerAuthRecovery(recoverySpy);
+
+    const expiredExp = Math.floor(Date.now() / 1000) - 30;
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = btoa(JSON.stringify({ sub: 'u-1', exp: expiredExp }));
+    const expiredJwt = `${header}.${payload}.sig`;
+
+    useAuthStore.getState().setSession(expiredJwt, {
+      id: 'u-1',
+      fullName: 'User',
+      email: 'u@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    wsClient.connect();
+    const onClose = lastClientConfig?.onWebSocketClose as ((e?: unknown) => void) | undefined;
+    const beforeConnect = lastClientConfig?.beforeConnect as (() => Promise<void>) | undefined;
+    const onConnect = lastClientConfig?.onConnect as (() => void) | undefined;
+
+    // Initial handshake drop -> must immediately set 'reconnecting' so polling fallback activates
+    onClose?.({ code: 1006, reason: 'network drop' });
+    expect(wsClient.getStatus()).toBe('reconnecting');
+
+    // Transient refresh failure suspends without clearing session -> online triggers recovery
+    await beforeConnect?.();
+    expect(wsClient.getStatus()).toBe('reconnecting');
+
+    window.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 20));
+    await beforeConnect?.();
+    onConnect?.();
+
+    expect(wsClient.getStatus()).toBe('connected');
+    // Must NEVER call global invalidateQueries() without a queryKey filter
+    expect(invalidateSpy).not.toHaveBeenCalledWith();
+    invalidateSpy.mockRestore();
+  });
+
+  it('bounds client.deactivate() hang and forces disconnect on timeout', async () => {
+    const { wsClient } = await import('@/services/wsClient');
+
+    useAuthStore.getState().setSession('jwt-abc', {
+      id: 'u-1',
+      fullName: 'User',
+      email: 'u@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    wsClient.connect();
+    expect(wsClient.getStatus()).toBe('connected');
+
+    mockDeactivate.mockImplementationOnce(() => new Promise(() => {}));
+    mockDeactivate.mockResolvedValueOnce(undefined);
+
+    vi.useFakeTimers();
+    try {
+      const disconnectPromise = wsClient.disconnect();
+      await vi.advanceTimersByTimeAsync(1500);
+      await disconnectPromise;
+
+      expect(mockDeactivate).toHaveBeenCalledWith({ force: true });
+      expect(wsClient.getStatus()).toBe('disconnected');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

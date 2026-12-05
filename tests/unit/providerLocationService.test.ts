@@ -173,4 +173,75 @@ describe('providerLocationService', () => {
     expect(clearWatchSpy).toHaveBeenCalledWith(42);
     expect(useProviderGpsStore.getState().tracking).toBe(false);
   });
+
+  it('reuses fresh watchPosition sample on scheduled !forceFresh sync without extra getCurrentPosition call', async () => {
+    const getPosSpy = vi.fn((ok: PositionCallback) => {
+      ok({
+        coords: {
+          latitude: 10.77,
+          longitude: 106.7,
+          accuracy: 15,
+          altitude: null,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+        },
+        timestamp: Date.now() - 2_000,
+      } as GeolocationPosition);
+    });
+    let watchSuccess: PositionCallback | null = null;
+
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      onLine: true,
+      geolocation: {
+        getCurrentPosition: getPosSpy,
+        watchPosition: (ok: PositionCallback) => {
+          watchSuccess = ok;
+          return 99;
+        },
+        clearWatch: vi.fn(),
+      },
+    });
+
+    const apiSpy = vi.spyOn(providerApi, 'updateProviderLocationApi').mockResolvedValue({
+      providerId: 'prov-1',
+      latitude: 10.77,
+      longitude: 106.7,
+      accuracyM: 12,
+      heading: null,
+      speedMps: null,
+      recordedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      stale: false,
+      updated: true,
+    });
+
+    providerLocationService.startTracking('u-1');
+    // Wait for initial startup sync to settle before testing watchPosition reuse
+    await vi.waitFor(() => {
+      expect(apiSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(watchSuccess).not.toBeNull();
+    watchSuccess!({
+      coords: {
+        latitude: 10.77,
+        longitude: 106.7,
+        accuracy: 12,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      },
+      timestamp: Date.now() - 1_000,
+    } as GeolocationPosition);
+
+    getPosSpy.mockClear();
+    apiSpy.mockClear();
+
+    await providerLocationService.syncNow({ forceFresh: false, userId: 'u-1' });
+    expect(getPosSpy).not.toHaveBeenCalled();
+    expect(apiSpy).toHaveBeenCalledTimes(1);
+    providerLocationService.stopTracking();
+  });
 });

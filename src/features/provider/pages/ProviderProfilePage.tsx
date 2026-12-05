@@ -84,6 +84,10 @@ export function ProviderProfilePage() {
   const [searchResults, setSearchResults] = useState<GeocodingResult[]>([]);
   const [searchingAddr, setSearchingAddr] = useState(false);
   const [gpsLocating, setGpsLocating] = useState(false);
+  const reverseAbortRef = useRef<AbortController | null>(null);
+  const reverseSeqRef = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const searchSeqRef = useRef(0);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmUpdateOpen, setConfirmUpdateOpen] = useState(false);
@@ -174,6 +178,8 @@ export function ProviderProfilePage() {
     return () => {
       if (idDocPreviewRef.current) URL.revokeObjectURL(idDocPreviewRef.current);
       if (licenseDocPreviewRef.current) URL.revokeObjectURL(licenseDocPreviewRef.current);
+      reverseAbortRef.current?.abort();
+      searchAbortRef.current?.abort();
     };
   }, []);
 
@@ -187,13 +193,10 @@ export function ProviderProfilePage() {
     const storedPath = (kind === 'id' ? idDocUrl : licenseDocUrl).trim();
     if (!storedPath) return;
 
-    if (storedPath.startsWith('http://') || storedPath.startsWith('https://')) {
-      window.open(storedPath, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
     if (!storedPath.startsWith('provider-documents/')) {
-      setDocError('Giấy tờ này sử dụng định dạng đường dẫn cũ, vui lòng tải lại ảnh mới.');
+      setDocError(
+        'Giấy tờ này sử dụng định dạng đường dẫn cũ chưa được xác minh qua kho bảo mật. Vui lòng tải lại ảnh mới.',
+      );
       return;
     }
 
@@ -216,16 +219,26 @@ export function ProviderProfilePage() {
   const handleMapSelect = async (coord: MapCoordinate) => {
     setBaseCoord(coord);
     setSubmitError(null);
+    const seq = ++reverseSeqRef.current;
+    reverseAbortRef.current?.abort();
+    const controller = new AbortController();
+    reverseAbortRef.current = controller;
     try {
       const resolved = await reverseGeocode(coord.latitude, coord.longitude, {
         permanent: isMapboxPermanentGeocodingEnabled(),
+        signal: controller.signal,
       });
+      if (seq !== reverseSeqRef.current || controller.signal.aborted) return;
       if (resolved?.address) {
         setValue('address', resolved.address, { shouldDirty: true, shouldValidate: true });
         setSearchText(resolved.address);
       }
     } catch {
-      // Allow manual address input even if reverse geocoding is rate-limited/unavailable
+      if (seq !== reverseSeqRef.current || controller.signal.aborted) return;
+      toast.info(
+        'Đã ghi nhận tọa độ trên bản đồ. Bạn có thể tự nhập địa chỉ cơ sở nếu tra cứu bản đồ tạm gián đoạn.',
+        { id: 'provider-reverse-geocode-fallback' },
+      );
     }
   };
 
@@ -235,18 +248,28 @@ export function ProviderProfilePage() {
       setSearchResults([]);
       return;
     }
+    const seq = ++searchSeqRef.current;
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     setSearchingAddr(true);
     setSubmitError(null);
     try {
-      const results = await forwardGeocode(q, { proximity: baseCoord });
+      const results = await forwardGeocode(q, { proximity: baseCoord, signal: controller.signal });
+      if (seq !== searchSeqRef.current || controller.signal.aborted) return;
       setSearchResults(results);
       if (results.length === 0) {
-        toast.info('Không tìm thấy địa chỉ phù hợp. Bạn có thể chọn trực tiếp trên bản đồ.');
+        toast.info('Không tìm thấy địa chỉ phù hợp. Bạn có thể chọn trực tiếp trên bản đồ.', {
+          id: 'provider-forward-geocode-empty',
+        });
       }
     } catch (err) {
+      if (seq !== searchSeqRef.current || controller.signal.aborted) return;
       setSubmitError(err instanceof Error ? err.message : 'Không thể tìm địa chỉ lúc này.');
     } finally {
-      setSearchingAddr(false);
+      if (seq === searchSeqRef.current) {
+        setSearchingAddr(false);
+      }
     }
   };
 

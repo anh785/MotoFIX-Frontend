@@ -169,7 +169,7 @@ describe('httpClient', () => {
     expect(onSessionInvalidated).toHaveBeenCalledTimes(1);
   });
 
-  it('retries refresh once after a transient 500 error without clearing session', async () => {
+  it('does not blindly retry /auth/refresh on transient 500 error and preserves session', async () => {
     useAuthStore.getState().setSession('expired-token', {
       id: 'u-1',
       fullName: 'Test',
@@ -181,65 +181,37 @@ describe('httpClient', () => {
 
     let refreshCount = 0;
     const onTokenRefreshed = vi.fn();
-    registerHttpSessionCallbacks({ onTokenRefreshed });
+    const onSessionInvalidated = vi.fn();
+    registerHttpSessionCallbacks({ onTokenRefreshed, onSessionInvalidated });
 
     const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
       if (config.url === '/auth/refresh') {
         refreshCount += 1;
-        if (refreshCount === 1) {
-          throw new AxiosError('Internal Server Error', 'ERR_BAD_RESPONSE', config, undefined, {
-            status: 500,
-            statusText: 'Internal Server Error',
-            headers: new AxiosHeaders(),
-            config,
-            data: { status: 500, message: 'JDBC connection dropped' },
-          });
-        }
-        return {
-          data: {
-            accessToken: 'recovered-token',
-            tokenType: 'Bearer',
-            user: {
-              id: 'u-1',
-              fullName: 'Test',
-              email: 'test@motofix.vn',
-              roles: ['CUSTOMER'],
-              currentRole: 'CUSTOMER',
-              gender: null,
-            },
-          },
-          status: 200,
-          statusText: 'OK',
+        throw new AxiosError('Internal Server Error', 'ERR_BAD_RESPONSE', config, undefined, {
+          status: 500,
+          statusText: 'Internal Server Error',
           headers: new AxiosHeaders(),
           config,
-        };
-      }
-
-      if (config.headers.Authorization === 'Bearer expired-token') {
-        throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
-          status: 401,
-          statusText: 'Unauthorized',
-          headers: new AxiosHeaders(),
-          config,
-          data: { status: 401, message: 'Unauthorized' },
+          data: { status: 500, message: 'JDBC connection dropped' },
         });
       }
 
-      return {
-        data: { endpoint: config.url },
-        status: 200,
-        statusText: 'OK',
+      throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
+        status: 401,
+        statusText: 'Unauthorized',
         headers: new AxiosHeaders(),
         config,
-      };
+        data: { status: 401, message: 'Unauthorized' },
+      });
     };
 
     httpClient.defaults.adapter = mockAdapter;
 
-    const res = await httpClient.get('/users/me');
-    expect(refreshCount).toBe(2);
-    expect(onTokenRefreshed).toHaveBeenCalledWith('recovered-token');
-    expect(res.data).toEqual({ endpoint: '/users/me' });
+    await expect(httpClient.get('/users/me')).rejects.toMatchObject({ status: 401 });
+    expect(refreshCount).toBe(1);
+    expect(onTokenRefreshed).not.toHaveBeenCalled();
+    expect(onSessionInvalidated).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().status).toBe('authenticated');
   });
 
   it('does not retry /auth/refresh or clear session on network timeout (status 0)', async () => {
@@ -277,5 +249,61 @@ describe('httpClient', () => {
     expect(refreshCount).toBe(1);
     expect(useAuthStore.getState().status).toBe('authenticated');
     expect(onSessionInvalidated).not.toHaveBeenCalled();
+  });
+
+  it('rejects stale-epoch 2xx and does not replay stale-epoch 401 across role/account switch', async () => {
+    useAuthStore.getState().setSession('customer-token', {
+      id: 'u-1',
+      fullName: 'Dual User',
+      email: 'dual@motofix.vn',
+      roles: ['CUSTOMER', 'PROVIDER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+
+    let callCount = 0;
+    const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+      callCount += 1;
+      // Role switches while in-flight
+      useAuthStore.getState().updateRoleSession('provider-token', 'PROVIDER');
+      if (config.url === '/bookings/401-in-flight') {
+        throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+          data: { status: 401, message: 'Unauthorized' },
+        });
+      }
+      return {
+        data: { ok: true },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    httpClient.defaults.adapter = mockAdapter;
+
+    await expect(httpClient.get('/bookings/stale-2xx')).rejects.toMatchObject({
+      isCanceled: true,
+    });
+    expect(callCount).toBe(1);
+
+    useAuthStore.getState().setSession('user-a-token', {
+      id: 'u-a',
+      fullName: 'User A',
+      email: 'a@motofix.vn',
+      roles: ['CUSTOMER'],
+      currentRole: 'CUSTOMER',
+      gender: null,
+    });
+    const prevCalls = callCount;
+    await expect(httpClient.get('/bookings/401-in-flight')).rejects.toMatchObject({
+      isCanceled: true,
+    });
+    // Must not retry under the new role/session
+    expect(callCount).toBe(prevCalls + 1);
   });
 });

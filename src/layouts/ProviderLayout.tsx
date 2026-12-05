@@ -7,7 +7,6 @@ import { useProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { useProviderRealtimeSync } from '@/features/provider/hooks/useProviderRealtimeSync';
 import { providerLocationService } from '@/features/provider/services/providerLocationService';
 import { useAuthStore } from '@/stores/authStore';
-import { isProviderSelectedStatus } from '@/types/booking';
 import { AppShell, type NavItem } from './AppShell';
 
 const PROVIDER_NAV: NavItem[] = [
@@ -52,9 +51,9 @@ export function ProviderLayout() {
   useActiveBookingSync(activeBooking?.id);
   useRealtimeNotifications({ booking: activeBooking });
 
-  const isTrackingForActiveJob =
-    isProviderSelectedStatus(activeBooking?.status) ||
-    activeBooking?.status === 'PROVIDER_EN_ROUTE';
+  const isTrackingForActiveJob = Boolean(
+    activeBooking && activeBooking.status !== 'COMPLETED' && activeBooking.status !== 'CANCELLED',
+  );
 
   useEffect(() => {
     const canTrack =

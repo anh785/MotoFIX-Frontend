@@ -20,6 +20,7 @@ import {
   formatBackendDateTime,
   formatShortBookingCode,
 } from '@/features/bookings/utils/phase08Utils';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { isValidCoordinate } from '@/services/mapboxGeocoding';
 import type { ProviderProfileResponse } from '@/types/provider';
 import { getAdminProviderDocumentSignedUrlApi } from '../api/adminApi';
@@ -51,11 +52,21 @@ export function ProviderReviewModal({
   const approveMutation = useApproveProviderMutation();
   const rejectMutation = useRejectProviderMutation();
   const actionLockRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const refreshAttemptedRef = useRef<{ id?: boolean; license?: boolean }>({});
+  const docAbortRef = useRef<AbortController | null>(null);
+
+  useDialogA11y(open && Boolean(provider), dialogRef);
 
   const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [zoomedDoc, setZoomedDoc] = useState<{ title: string; url: string } | null>(null);
+  const [zoomedDoc, setZoomedDoc] = useState<{
+    kind: 'id' | 'license';
+    rawPath: string;
+    title: string;
+    url: string;
+  } | null>(null);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
   const [signedUrls, setSignedUrls] = useState<{
     idDocumentUrl?: string;
@@ -78,6 +89,8 @@ export function ProviderReviewModal({
 
   useEffect(() => {
     if (!open) {
+      docAbortRef.current?.abort();
+      refreshAttemptedRef.current = {};
       setConfirmApproveOpen(false);
       setRejectModalOpen(false);
       setActionError(null);
@@ -88,6 +101,7 @@ export function ProviderReviewModal({
       resetRejectForm({ reason: '' });
       return;
     }
+    refreshAttemptedRef.current = {};
     setActionError(null);
     setConfirmApproveOpen(false);
     setRejectModalOpen(false);
@@ -97,38 +111,58 @@ export function ProviderReviewModal({
     resetRejectForm({ reason: '' });
   }, [open, provider?.id, resetRejectForm]);
 
+  const fetchSignedDoc = async (
+    providerId: string,
+    kind: 'id' | 'license',
+    rawPath: string | null | undefined,
+    signal: AbortSignal,
+  ) => {
+    if (!rawPath || !rawPath.startsWith('provider-documents/')) return;
+    setLoadingDocs((prev) => ({ ...prev, [kind]: true }));
+    setBrokenUrls((prev) => {
+      if (!prev[rawPath]) return prev;
+      const next = { ...prev };
+      delete next[rawPath];
+      return next;
+    });
+    try {
+      const res = await getAdminProviderDocumentSignedUrlApi(
+        providerId,
+        kind === 'id' ? 'id-document' : 'business-license',
+        signal,
+      );
+      if (!signal.aborted && res?.url) {
+        setSignedUrls((prev) => ({
+          ...prev,
+          [kind === 'id' ? 'idDocumentUrl' : 'businessLicenseUrl']: res.url,
+        }));
+      } else if (!signal.aborted) {
+        setBrokenUrls((prev) => ({ ...prev, [rawPath]: true }));
+      }
+    } catch {
+      if (!signal.aborted) {
+        setBrokenUrls((prev) => ({ ...prev, [rawPath]: true }));
+      }
+    } finally {
+      if (!signal.aborted) {
+        setLoadingDocs((prev) => ({ ...prev, [kind]: false }));
+      }
+    }
+  };
+
   useEffect(() => {
     if (!open || !provider) return;
+    docAbortRef.current?.abort();
     const controller = new AbortController();
+    docAbortRef.current = controller;
 
-    const fetchSigned = async (kind: 'id' | 'license', rawPath: string | null | undefined) => {
-      if (!rawPath || !rawPath.startsWith('provider-documents/')) return;
-      setLoadingDocs((prev) => ({ ...prev, [kind]: true }));
-      try {
-        const res = await getAdminProviderDocumentSignedUrlApi(
-          provider.id,
-          kind === 'id' ? 'id-document' : 'business-license',
-          controller.signal,
-        );
-        if (!controller.signal.aborted && res?.url) {
-          setSignedUrls((prev) => ({
-            ...prev,
-            [kind === 'id' ? 'idDocumentUrl' : 'businessLicenseUrl']: res.url,
-          }));
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setBrokenUrls((prev) => ({ ...prev, [rawPath]: true }));
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoadingDocs((prev) => ({ ...prev, [kind]: false }));
-        }
-      }
-    };
-
-    void fetchSigned('id', provider.idDocumentUrl);
-    void fetchSigned('license', provider.businessLicenseUrl);
+    void fetchSignedDoc(provider.id, 'id', provider.idDocumentUrl?.trim(), controller.signal);
+    void fetchSignedDoc(
+      provider.id,
+      'license',
+      provider.businessLicenseUrl?.trim(),
+      controller.signal,
+    );
 
     return () => controller.abort();
   }, [open, provider]);
@@ -157,6 +191,25 @@ export function ProviderReviewModal({
     setBrokenUrls((prev) => ({ ...prev, [url]: true }));
   };
 
+  const handleDocImageError = async (kind: 'id' | 'license', rawPath: string) => {
+    if (!rawPath.startsWith('provider-documents/') || refreshAttemptedRef.current[kind]) {
+      markBroken(rawPath);
+      return;
+    }
+    refreshAttemptedRef.current[kind] = true;
+    const controller = docAbortRef.current ?? new AbortController();
+    docAbortRef.current = controller;
+    await fetchSignedDoc(provider.id, kind, rawPath, controller.signal);
+  };
+
+  const handleRetryDoc = async (kind: 'id' | 'license', rawPath: string) => {
+    refreshAttemptedRef.current[kind] = true;
+    docAbortRef.current?.abort();
+    const controller = new AbortController();
+    docAbortRef.current = controller;
+    await fetchSignedDoc(provider.id, kind, rawPath, controller.signal);
+  };
+
   const handleActionFailure = async (err: unknown) => {
     const apiErr = normalizeApiError(err);
     setConfirmApproveOpen(false);
@@ -168,13 +221,13 @@ export function ProviderReviewModal({
         'Yêu cầu quá thời gian chờ hoặc mất kết nối. Hệ thống đã làm mới danh sách chờ duyệt để bạn đối chiếu lại trạng thái thực tế trước khi thao tác tiếp.';
       setActionError(msg);
       onReconcileNotice?.(msg);
-      toast.error(msg);
+      toast.error(msg, { id: 'admin-review-action-timeout' });
       return;
     }
 
     setActionError(apiErr.message);
     onReconcileNotice?.(apiErr.message);
-    toast.error(apiErr.message);
+    toast.error(apiErr.message, { id: `admin-review-action-err-${apiErr.status}` });
   };
 
   const handleConfirmApprove = async () => {
@@ -215,16 +268,12 @@ export function ProviderReviewModal({
     }
   };
 
-  const resolvedIdDocUrl = provider.idDocumentUrl
-    ? provider.idDocumentUrl.startsWith('provider-documents/')
-      ? signedUrls.idDocumentUrl
-      : provider.idDocumentUrl
-    : null;
-  const resolvedLicenseDocUrl = provider.businessLicenseUrl
-    ? provider.businessLicenseUrl.startsWith('provider-documents/')
-      ? signedUrls.businessLicenseUrl
-      : provider.businessLicenseUrl
-    : null;
+  const rawIdDocPath = provider.idDocumentUrl?.trim() ?? '';
+  const rawLicenseDocPath = provider.businessLicenseUrl?.trim() ?? '';
+  const isIdDocPrivate = rawIdDocPath.startsWith('provider-documents/');
+  const isLicenseDocPrivate = rawLicenseDocPath.startsWith('provider-documents/');
+  const resolvedIdDocUrl = isIdDocPrivate ? signedUrls.idDocumentUrl : null;
+  const resolvedLicenseDocUrl = isLicenseDocPrivate ? signedUrls.businessLicenseUrl : null;
 
   return (
     <>
@@ -237,6 +286,8 @@ export function ProviderReviewModal({
         }}
       >
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           className={styles.dialog}
           role="dialog"
           aria-modal="true"
@@ -366,7 +417,7 @@ export function ProviderReviewModal({
                     <div className={styles.docHead}>
                       <span className={styles.docLabel}>Ảnh CCCD / CMND (Bắt buộc)</span>
                       {resolvedIdDocUrl &&
-                        !brokenUrls[provider.idDocumentUrl!] &&
+                        !brokenUrls[rawIdDocPath] &&
                         !brokenUrls[resolvedIdDocUrl] && (
                           <Button
                             type="button"
@@ -375,6 +426,8 @@ export function ProviderReviewModal({
                             leftIcon={<ZoomIn size={14} />}
                             onClick={() =>
                               setZoomedDoc({
+                                kind: 'id',
+                                rawPath: rawIdDocPath,
                                 title: 'Ảnh CCCD / CMND',
                                 url: resolvedIdDocUrl,
                               })
@@ -386,30 +439,49 @@ export function ProviderReviewModal({
                     </div>
 
                     <div className={styles.docImgFrame}>
-                      {!provider.idDocumentUrl ? (
+                      {!rawIdDocPath ? (
                         <div className={styles.docMissing}>
                           <ImageOff size={22} />
                           <span>Không có ảnh CCCD/CMND.</span>
+                        </div>
+                      ) : !isIdDocPrivate ? (
+                        <div className={styles.docMissing}>
+                          <FileWarning size={22} />
+                          <span>
+                            Đường dẫn giấy tờ thuộc dữ liệu cũ chưa được xác minh qua kho bảo mật —
+                            không tự động tải.
+                          </span>
                         </div>
                       ) : loadingDocs.id ? (
                         <div className={styles.docMissing}>
                           <span>Đang tải ảnh bảo mật...</span>
                         </div>
                       ) : !resolvedIdDocUrl ||
-                        brokenUrls[provider.idDocumentUrl] ||
+                        brokenUrls[rawIdDocPath] ||
                         brokenUrls[resolvedIdDocUrl] ? (
                         <div className={styles.docMissing}>
                           <ImageOff size={22} />
                           <span>Không thể tải ảnh CCCD/CMND. Kiểm tra đường dẫn tệp.</span>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void handleRetryDoc('id', rawIdDocPath)}
+                          >
+                            Tải lại ảnh bảo mật
+                          </Button>
                         </div>
                       ) : (
                         <img
                           src={resolvedIdDocUrl}
                           alt={`CCCD/CMND của ${provider.businessName || 'thợ'}`}
+                          loading="lazy"
                           className={styles.docImg}
-                          onError={() => markBroken(provider.idDocumentUrl!)}
+                          onError={() => void handleDocImageError('id', rawIdDocPath)}
                           onClick={() =>
                             setZoomedDoc({
+                              kind: 'id',
+                              rawPath: rawIdDocPath,
                               title: 'Ảnh CCCD / CMND',
                               url: resolvedIdDocUrl,
                             })
@@ -423,7 +495,7 @@ export function ProviderReviewModal({
                     <div className={styles.docHead}>
                       <span className={styles.docLabel}>Giấy phép kinh doanh (Tùy chọn)</span>
                       {resolvedLicenseDocUrl &&
-                        !brokenUrls[provider.businessLicenseUrl!] &&
+                        !brokenUrls[rawLicenseDocPath] &&
                         !brokenUrls[resolvedLicenseDocUrl] && (
                           <Button
                             type="button"
@@ -432,6 +504,8 @@ export function ProviderReviewModal({
                             leftIcon={<ZoomIn size={14} />}
                             onClick={() =>
                               setZoomedDoc({
+                                kind: 'license',
+                                rawPath: rawLicenseDocPath,
                                 title: 'Giấy phép kinh doanh',
                                 url: resolvedLicenseDocUrl,
                               })
@@ -443,30 +517,49 @@ export function ProviderReviewModal({
                     </div>
 
                     <div className={styles.docImgFrame}>
-                      {!provider.businessLicenseUrl ? (
+                      {!rawLicenseDocPath ? (
                         <div className={styles.docMissing}>
                           <FileWarning size={20} />
                           <span>Thợ không cung cấp giấy phép kinh doanh.</span>
+                        </div>
+                      ) : !isLicenseDocPrivate ? (
+                        <div className={styles.docMissing}>
+                          <FileWarning size={20} />
+                          <span>
+                            Đường dẫn giấy phép thuộc dữ liệu cũ chưa được xác minh qua kho bảo mật
+                            — không tự động tải.
+                          </span>
                         </div>
                       ) : loadingDocs.license ? (
                         <div className={styles.docMissing}>
                           <span>Đang tải ảnh bảo mật...</span>
                         </div>
                       ) : !resolvedLicenseDocUrl ||
-                        brokenUrls[provider.businessLicenseUrl] ||
+                        brokenUrls[rawLicenseDocPath] ||
                         brokenUrls[resolvedLicenseDocUrl] ? (
                         <div className={styles.docMissing}>
                           <ImageOff size={22} />
                           <span>Không thể tải ảnh giấy phép kinh doanh.</span>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void handleRetryDoc('license', rawLicenseDocPath)}
+                          >
+                            Tải lại ảnh bảo mật
+                          </Button>
                         </div>
                       ) : (
                         <img
                           src={resolvedLicenseDocUrl}
                           alt={`Giấy phép kinh doanh của ${provider.businessName || 'thợ'}`}
+                          loading="lazy"
                           className={styles.docImg}
-                          onError={() => markBroken(provider.businessLicenseUrl!)}
+                          onError={() => void handleDocImageError('license', rawLicenseDocPath)}
                           onClick={() =>
                             setZoomedDoc({
+                              kind: 'license',
+                              rawPath: rawLicenseDocPath,
                               title: 'Giấy phép kinh doanh',
                               url: resolvedLicenseDocUrl,
                             })
@@ -550,12 +643,16 @@ export function ProviderReviewModal({
               id="reject-provider-reason"
               className={`${styles.textarea} ${rejectErrors.reason ? styles.textareaError : ''}`}
               placeholder="Ví dụ: Ảnh CCCD bị mờ hoặc thiếu thông tin địa chỉ cơ sở..."
+              aria-invalid={Boolean(rejectErrors.reason)}
+              aria-describedby={
+                rejectErrors.reason?.message ? 'reject-provider-reason-err' : undefined
+              }
               disabled={rejectMutation.isPending}
               {...register('reason')}
             />
             <div className={styles.counterRow}>
               {rejectErrors.reason?.message ? (
-                <span className={styles.fieldError} role="alert">
+                <span id="reject-provider-reason-err" className={styles.fieldError} role="alert">
                   {rejectErrors.reason.message}
                 </span>
               ) : (
@@ -594,7 +691,15 @@ export function ProviderReviewModal({
       >
         {zoomedDoc && (
           <div className={styles.lightboxWrap}>
-            <img src={zoomedDoc.url} alt={zoomedDoc.title} className={styles.lightboxImg} />
+            <img
+              src={zoomedDoc.url}
+              alt={zoomedDoc.title}
+              className={styles.lightboxImg}
+              onError={() => {
+                void handleDocImageError(zoomedDoc.kind, zoomedDoc.rawPath);
+                setZoomedDoc(null);
+              }}
+            />
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <Button type="button" variant="secondary" onClick={() => setZoomedDoc(null)}>
                 Đóng ảnh

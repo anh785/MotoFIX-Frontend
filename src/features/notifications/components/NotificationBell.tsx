@@ -122,7 +122,9 @@ export function NotificationBell() {
         return;
       }
     } catch {
-      toast.error('Thông báo này không còn khả dụng hoặc bạn không còn quyền truy cập.');
+      toast.error('Thông báo này không còn khả dụng hoặc bạn không còn quyền truy cập.', {
+        id: 'notif-unavailable',
+      });
     } finally {
       setVerifyingId(null);
     }

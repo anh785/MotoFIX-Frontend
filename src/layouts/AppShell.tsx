@@ -83,6 +83,10 @@ export function AppShell({
 
   useEffect(() => {
     document.body.dataset.theme = theme;
+    const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.content = theme === 'provider' ? '#1976D2' : '#E53935';
+    }
   }, [theme]);
 
   const activeNav = navItems.find((item) => isNavItemActive(location.pathname, item));

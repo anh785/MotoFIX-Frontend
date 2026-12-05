@@ -248,5 +248,129 @@ describe('AdminPendingProvidersPage', () => {
       'src',
       'https://signed.example.test/storage/v1/object/sign/provider-documents/id-document.png?token=ephemeral',
     );
+
+    // Simulating an expired signed URL triggering <img> onError auto-refreshes once
+    signedSpy.mockResolvedValueOnce({
+      url: 'https://signed.example.test/storage/v1/object/sign/provider-documents/id-document.png?token=refreshed',
+      expiresInSeconds: 120,
+    });
+    fireEvent.error(idImg);
+    await waitFor(() => {
+      const refreshedImg = within(detailDialog).getByAltText('CCCD/CMND của Gara Bảo Mật');
+      expect(refreshedImg).toHaveAttribute(
+        'src',
+        'https://signed.example.test/storage/v1/object/sign/provider-documents/id-document.png?token=refreshed',
+      );
+    });
+  });
+
+  it('never auto-loads external URLs or unverified legacy strings as <img>', async () => {
+    const legacyExternalProvider: ProviderProfileResponse = {
+      ...buildProvider('prov-uuid-legacy', 'Gara Dữ Liệu Cũ'),
+      idDocumentUrl: 'https://evil.example.com/track.png',
+      businessLicenseUrl: '1234',
+    };
+
+    vi.spyOn(adminApi, 'getPendingProvidersApi').mockResolvedValue({
+      content: [legacyExternalProvider],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true,
+    });
+
+    const signedSpy = vi.spyOn(adminApi, 'getAdminProviderDocumentSignedUrlApi');
+
+    renderPendingPage();
+    expect(await screen.findAllByText('Gara Dữ Liệu Cũ')).not.toHaveLength(0);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem chi tiết' })[0]);
+    const detailDialog = await screen.findByRole('dialog', { name: 'Chi tiết hồ sơ xét duyệt' });
+
+    expect(signedSpy).not.toHaveBeenCalled();
+    expect(within(detailDialog).queryByAltText(/CCCD\/CMND/i)).toBeNull();
+    expect(within(detailDialog).queryByAltText(/Giấy phép kinh doanh/i)).toBeNull();
+    expect(
+      within(detailDialog).getAllByText(/chưa được xác minh qua kho bảo mật/i).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it('does not cascade-decrement out-of-range page while keepPreviousData placeholder is active', async () => {
+    const page1Provider = buildProvider('prov-uuid-p1', 'Gara Trang Cuối');
+    let resolvePage1!: (value: {
+      content: ProviderProfileResponse[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+      first: boolean;
+      last: boolean;
+    }) => void;
+
+    const page1Promise = new Promise<{
+      content: ProviderProfileResponse[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+      first: boolean;
+      last: boolean;
+    }>((resolve) => {
+      resolvePage1 = resolve;
+    });
+
+    const requestedPages: number[] = [];
+    vi.spyOn(adminApi, 'getPendingProvidersApi').mockImplementation(async (page = 0) => {
+      requestedPages.push(page);
+      if (page === 5) {
+        return {
+          content: [],
+          page: 5,
+          size: 10,
+          totalElements: 12,
+          totalPages: 2,
+          first: false,
+          last: true,
+        };
+      }
+      if (page === 1) {
+        return await page1Promise;
+      }
+      return {
+        content: [],
+        page,
+        size: 10,
+        totalElements: 12,
+        totalPages: 2,
+        first: page === 0,
+        last: false,
+      };
+    });
+
+    renderPendingPage('/admin/providers?page=5');
+
+    await waitFor(() => {
+      expect(requestedPages).toEqual([5, 1]);
+    });
+
+    // Yield a couple microtasks while page 1 is pending placeholderData
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(requestedPages).toEqual([5, 1]);
+
+    resolvePage1({
+      content: [page1Provider],
+      page: 1,
+      size: 10,
+      totalElements: 12,
+      totalPages: 2,
+      first: false,
+      last: true,
+    });
+
+    expect(await screen.findAllByText('Gara Trang Cuối')).not.toHaveLength(0);
+    expect(requestedPages).toEqual([5, 1]);
   });
 });

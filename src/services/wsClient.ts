@@ -30,6 +30,29 @@ function resolveBrokerUrl(): string {
 }
 
 const BACKOFF_STEPS_MS = [1000, 2000, 4000, 8000, 15000] as const;
+const WS_DEACTIVATE_TIMEOUT_MS = 1500;
+
+async function safeDeactivateClient(
+  client: Client,
+  timeoutMs = WS_DEACTIVATE_TIMEOUT_MS,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    await Promise.race([
+      client.deactivate().catch(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          void client.deactivate({ force: true }).catch(() => {});
+          resolve();
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 function isJwtExpiredOrExpiringSoon(token: string, bufferSeconds = 10): boolean {
   const parts = token.split('.');
@@ -57,6 +80,7 @@ class MotoFixWsClient {
   private wasDropped = false;
   private authFailureDetected = false;
   private recoveryAttempted = false;
+  private suspendedForOfflineAuth = false;
   private reconnectAttempt = 0;
   private authRecoveryHandler: (() => Promise<string | null>) | null = null;
   private lifecycleChain: Promise<void> = Promise.resolve();
@@ -111,8 +135,9 @@ class MotoFixWsClient {
 
         if (needsRefresh && this.authRecoveryHandler) {
           if (this.recoveryAttempted) {
+            this.suspendedForOfflineAuth = useAuthStore.getState().status === 'authenticated';
             await client.deactivate();
-            this.setStatus('disconnected');
+            this.setStatus(this.suspendedForOfflineAuth ? 'reconnecting' : 'disconnected');
             return;
           }
           this.recoveryAttempted = true;
@@ -121,11 +146,13 @@ class MotoFixWsClient {
         }
 
         if (!token || useAuthStore.getState().status !== 'authenticated') {
+          this.suspendedForOfflineAuth = useAuthStore.getState().status === 'authenticated';
           await client.deactivate();
-          this.setStatus('disconnected');
+          this.setStatus(this.suspendedForOfflineAuth ? 'reconnecting' : 'disconnected');
           return;
         }
 
+        this.suspendedForOfflineAuth = false;
         client.connectHeaders = {
           Authorization: `Bearer ${token}`,
         };
@@ -136,13 +163,13 @@ class MotoFixWsClient {
         this.wasDropped = false;
         this.authFailureDetected = false;
         this.recoveryAttempted = false;
+        this.suspendedForOfflineAuth = false;
         this.reconnectAttempt = 0;
         client.reconnectDelay = BACKOFF_STEPS_MS[0];
         this.setStatus('connected');
         this.resubscribeAll();
 
         if (reconnectedAfterDrop) {
-          void queryClient.invalidateQueries();
           for (const listener of this.reconnectListeners) {
             listener();
           }
@@ -170,9 +197,9 @@ class MotoFixWsClient {
           }
           this.reconnectAttempt = Math.min(this.reconnectAttempt + 1, BACKOFF_STEPS_MS.length - 1);
           client.reconnectDelay = this.getCurrentReconnectDelayMs();
-          this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
+          this.setStatus('reconnecting');
         } else {
-          this.setStatus('disconnected');
+          this.setStatus(this.suspendedForOfflineAuth ? 'reconnecting' : 'disconnected');
         }
       },
       onStompError: (frame) => {
@@ -212,6 +239,7 @@ class MotoFixWsClient {
     this.wasDropped = false;
     this.authFailureDetected = false;
     this.recoveryAttempted = false;
+    this.suspendedForOfflineAuth = false;
     this.ensureNetworkListeners();
     this.setStatus('connecting');
     client.activate();
@@ -221,7 +249,7 @@ class MotoFixWsClient {
     if (this.networkListenersCleanup || typeof window === 'undefined') return;
 
     const handleOffline = () => {
-      if (!this.client?.active) return;
+      if (!this.client?.active && !this.suspendedForOfflineAuth) return;
       if (this.hasConnectedOnce) {
         this.wasDropped = true;
       }
@@ -229,16 +257,25 @@ class MotoFixWsClient {
     };
 
     const handleOnline = () => {
-      if (!this.client?.active || useAuthStore.getState().status !== 'authenticated') return;
-      if (this.wasDropped || !this.client.connected) {
+      if (useAuthStore.getState().status !== 'authenticated') return;
+      if (!this.client?.active && !this.suspendedForOfflineAuth) return;
+      if (this.wasDropped || this.suspendedForOfflineAuth || !this.client?.connected) {
         this.reconnectAttempt = 0;
+        this.recoveryAttempted = false;
+        this.authFailureDetected = false;
+        this.suspendedForOfflineAuth = false;
+        if (this.hasConnectedOnce) {
+          this.wasDropped = true;
+        }
         this.setStatus(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
-        const current = this.client;
-        this.client = null;
-        void current
-          .deactivate()
+        this.lifecycleChain = this.lifecycleChain
           .catch(() => {})
-          .finally(() => {
+          .then(async () => {
+            if (this.client) {
+              const current = this.client;
+              this.client = null;
+              await safeDeactivateClient(current);
+            }
             if (useAuthStore.getState().status === 'authenticated') {
               const nextClient = this.ensureClient();
               nextClient.activate();
@@ -257,26 +294,29 @@ class MotoFixWsClient {
   }
 
   async disconnect(clearSubscriptions = true): Promise<void> {
-    this.lifecycleChain = this.lifecycleChain.then(async () => {
-      this.networkListenersCleanup?.();
-      this.clearStompHandles();
-      if (clearSubscriptions) {
-        this.subscriptions.clear();
-      }
-      this.hasConnectedOnce = false;
-      this.wasDropped = false;
-      this.authFailureDetected = false;
-      this.recoveryAttempted = false;
-      this.reconnectAttempt = 0;
+    this.lifecycleChain = this.lifecycleChain
+      .catch(() => {})
+      .then(async () => {
+        this.networkListenersCleanup?.();
+        this.clearStompHandles();
+        if (clearSubscriptions) {
+          this.subscriptions.clear();
+        }
+        this.hasConnectedOnce = false;
+        this.wasDropped = false;
+        this.authFailureDetected = false;
+        this.recoveryAttempted = false;
+        this.suspendedForOfflineAuth = false;
+        this.reconnectAttempt = 0;
 
-      if (this.client) {
-        const current = this.client;
-        this.client = null;
-        await current.deactivate();
-      }
+        if (this.client) {
+          const current = this.client;
+          this.client = null;
+          await safeDeactivateClient(current);
+        }
 
-      this.setStatus('disconnected');
-    });
+        this.setStatus('disconnected');
+      });
 
     return this.lifecycleChain;
   }
@@ -291,7 +331,7 @@ class MotoFixWsClient {
   }
 
   refreshAuthIfNeeded(): void {
-    if (!this.client || !this.client.active) return;
+    if (!this.client || (!this.client.active && !this.suspendedForOfflineAuth)) return;
     const token = useAuthStore.getState().accessToken;
     if (!token) return;
     this.recoveryAttempted = false;
@@ -299,6 +339,10 @@ class MotoFixWsClient {
     this.client.connectHeaders = {
       Authorization: `Bearer ${token}`,
     };
+    if (this.suspendedForOfflineAuth) {
+      this.suspendedForOfflineAuth = false;
+      this.client.activate();
+    }
   }
 
   subscribe(destination: string, handler: StompMessageHandler): () => void {

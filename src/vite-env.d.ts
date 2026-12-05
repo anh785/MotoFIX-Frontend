@@ -9,6 +9,9 @@ interface ImportMetaEnv {
   readonly VITE_MAPBOX_ACCESS_TOKEN?: string;
   readonly VITE_MAPBOX_GEOCODING_PERMANENT?: string;
   readonly VITE_PROVIDER_LOCATION_MAX_ACCURACY_M?: string;
+  readonly VITE_SUPPORT_HOTLINE?: string;
+  readonly VITE_SUPPORT_EMAIL?: string;
+  readonly VITE_SUPPORT_ADDRESS?: string;
 }
 
 interface ImportMeta {

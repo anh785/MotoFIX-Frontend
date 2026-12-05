@@ -1,14 +1,21 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageLoading } from '@/components/ui';
-import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
-import { CustomerLayout } from '@/layouts/CustomerLayout';
-import { ProviderLayout } from '@/layouts/ProviderLayout';
 import { GuestRoute } from './guards/GuestRoute';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { RoleRoute } from './guards/RoleRoute';
 import { RootRedirect } from './guards/RootRedirect';
+
+const CustomerLayout = lazy(() =>
+  import('@/layouts/CustomerLayout').then((m) => ({ default: m.CustomerLayout })),
+);
+const ProviderLayout = lazy(() =>
+  import('@/layouts/ProviderLayout').then((m) => ({ default: m.ProviderLayout })),
+);
+const AdminLayout = lazy(() =>
+  import('@/layouts/AdminLayout').then((m) => ({ default: m.AdminLayout })),
+);
 
 const LoginPage = lazy(() =>
   import('@/features/auth/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
