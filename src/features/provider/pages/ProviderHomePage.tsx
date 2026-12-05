@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Wallet,
+  Wrench,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -313,20 +314,26 @@ export function ProviderHomePage() {
           </section>
 
           {activeBooking && (
-            <div className={`${styles.alertBox} ${styles.alertWarn}`} role="status">
-              <AlertCircle size={17} aria-hidden="true" />
-              <span>
-                Bạn đang có một công việc cứu hộ đang xử lý ({activeBooking.vehicleBrand}{' '}
-                {activeBooking.vehicleModel}).{' '}
-                <Link
-                  to={`/provider/bookings/${activeBooking.id}`}
-                  style={{ fontWeight: 700, textDecoration: 'underline' }}
-                >
-                  Vào công việc
-                </Link>
-                .
-              </span>
-            </div>
+            <section className={styles.currentJob} aria-label="Công việc đang xử lý">
+              <div className={styles.currentJobInfo}>
+                <span className={styles.currentJobIcon}>
+                  <Wrench size={20} aria-hidden="true" />
+                </span>
+                <div>
+                  <h3>Công việc đang xử lý</h3>
+                  {(activeBooking.vehicleBrand || activeBooking.vehicleModel) && (
+                    <p>
+                      {[activeBooking.vehicleBrand, activeBooking.vehicleModel]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Link to={`/provider/bookings/${activeBooking.id}`} className={styles.currentJobLink}>
+                Vào công việc <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </section>
           )}
 
           <div className={styles.sectionHead}>
@@ -505,7 +512,7 @@ export function ProviderHomePage() {
         </div>
 
         <aside className={styles.asideCol}>
-          <Card padding="md">
+          <Card padding="md" className={styles.overviewCard}>
             <div className={styles.asideHead}>
               <h3 className={styles.asideTitle}>Tổng quan công việc</h3>
               <ClipboardList size={18} className={styles.asideIcon} aria-hidden="true" />
@@ -519,10 +526,6 @@ export function ProviderHomePage() {
               <div className={styles.statBubble}>
                 <strong>{acceptedOffers.length}</strong>
                 <small>Đã đồng ý</small>
-              </div>
-              <div className={styles.statBubble}>
-                <strong>{activeBooking ? 1 : 0}</strong>
-                <small>Đơn đang làm</small>
               </div>
             </div>
 

@@ -10,7 +10,7 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Button, Card, ConfirmDialog, ErrorState, Modal, Skeleton } from '@/components/ui';
@@ -327,14 +327,6 @@ export function ProviderJobDetailPage() {
 
   return (
     <div className={styles.pageWrap}>
-      <div>
-        <Link to="/provider/bookings">
-          <Button variant="ghost" size="sm">
-            ← Về Đơn của tôi
-          </Button>
-        </Link>
-      </div>
-
       <BookingFlowHeader booking={booking} role="PROVIDER" />
 
       <section className={styles.flowPanel}>
@@ -396,12 +388,6 @@ export function ProviderJobDetailPage() {
                 <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
               </div>
             </div>
-
-            {acceptedQuote && (
-              <div style={{ width: '100%', textAlign: 'left' }}>
-                <QuoteCard quote={acceptedQuote} role="PROVIDER" />
-              </div>
-            )}
 
             <div className={styles.actionToolsRow} style={{ width: '100%' }}>
               {quotes.length > 0 && (
@@ -682,7 +668,7 @@ export function ProviderJobDetailPage() {
                     disabled={!canComplete}
                     leftIcon={<CheckCircle2 size={17} />}
                     onClick={() => {
-                      setCheckedItemIds(acceptedItems.map((it) => it.id));
+                      setCheckedItemIds([]);
                       setCompletionOpen(true);
                     }}
                   >
@@ -737,8 +723,6 @@ export function ProviderJobDetailPage() {
               <Skeleton height={160} width="100%" />
             ) : (
               <>
-                {acceptedQuote && <QuoteCard quote={acceptedQuote} role="PROVIDER" />}
-
                 <div className={styles.paymentMethodField}>
                   <label htmlFor="provider-payment-method" className={styles.paymentMethodLabel}>
                     Phương thức nhận tiền
@@ -794,7 +778,13 @@ export function ProviderJobDetailPage() {
             <span style={{ fontSize: 13, color: 'var(--subtext)' }}>
               Nếu không thể tiếp tục thực hiện, bạn có thể hủy đơn trước bước chờ thanh toán.
             </span>
-            <Button type="button" variant="danger" size="sm" onClick={() => setCancelOpen(true)}>
+            <Button
+              type="button"
+              variant="danger"
+              size="lg"
+              className={styles.providerCancelButton}
+              onClick={() => setCancelOpen(true)}
+            >
               Hủy đơn
             </Button>
           </div>

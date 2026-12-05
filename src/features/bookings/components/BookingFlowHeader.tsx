@@ -6,9 +6,11 @@ import {
   formatPaymentMethodLabel,
 } from '@/features/bookings/utils/phase08Utils';
 import { BOOKING_STATUS_META, getBookingFlowStepIndex, type ActiveBooking } from '@/types/booking';
+import { useBookingOffers } from '@/features/bookings/hooks/useBookingFlow';
 import type { PublicProviderProfileResponse } from '@/types/provider';
 import { cn } from '@/utils/cn';
 import { toSafeHttpUrl } from '@/utils/safeUrl';
+import { RescueRequestDialog } from './RescueRequestDialog';
 import styles from './BookingFlowHeader.module.css';
 
 const FLOW_STEPS = ['Tìm thợ', 'Thợ đến', 'Khám xe', 'Sửa xe', 'Thanh toán'] as const;
@@ -21,6 +23,9 @@ export interface BookingFlowHeaderProps {
 
 export function BookingFlowHeader({ booking, role, providerProfile }: BookingFlowHeaderProps) {
   const [open, setOpen] = useState(false);
+  const showSelectedProvider = role === 'CUSTOMER' && Boolean(booking.providerId);
+  const { data: offers } = useBookingOffers(booking.id, open && showSelectedProvider);
+  const selectedOffer = offers?.find((offer) => offer.providerId === booking.providerId);
 
   const currentStep = getBookingFlowStepIndex(booking.status);
   const statusMeta = BOOKING_STATUS_META[booking.status];
@@ -77,109 +82,110 @@ export function BookingFlowHeader({ booking, role, providerProfile }: BookingFlo
         </Badge>
       </div>
 
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Chi tiết yêu cầu cứu hộ"
-        footer={<Button onClick={() => setOpen(false)}>Đóng</Button>}
-      >
-        <div className={styles.modalBody}>
-          <div className={styles.modalRow}>
-            <span>Mã đơn</span>
-            <strong>{booking.id}</strong>
-          </div>
-          <div className={styles.modalRow}>
-            <span>Trạng thái</span>
-            <strong>{statusMeta.label}</strong>
-          </div>
-          <div className={styles.modalRow}>
-            <span>Xe cần sửa</span>
-            <strong>{vehicleTitle}</strong>
-          </div>
-          <div className={styles.modalRow}>
-            <span>Biển số</span>
-            <strong>{booking.vehicleLicensePlate || 'Chưa cung cấp'}</strong>
-          </div>
-          <div className={styles.modalRow}>
-            <span>Mô tả sự cố</span>
-            <strong>{booking.problemDescription}</strong>
-          </div>
-          <div className={styles.modalRow}>
-            <span>Vị trí cứu hộ</span>
-            <strong>{booking.address || `${booking.latitude}, ${booking.longitude}`}</strong>
-          </div>
-          <div className={styles.modalRow}>
-            <span>Thời gian tạo</span>
-            <strong>{formatBackendDateTime(booking.createdAt)}</strong>
-          </div>
-          {booking.status === 'COMPLETED' && (
-            <>
-              <div className={styles.modalRow}>
-                <span>Hoàn tất thanh toán</span>
-                <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
-              </div>
-              <div className={styles.modalRow}>
-                <span>Phương thức thanh toán</span>
-                <strong>{formatPaymentMethodLabel(booking.paymentMethod)}</strong>
-              </div>
-            </>
-          )}
-          {providerProfile && (
+      {role === 'CUSTOMER' ? (
+        <RescueRequestDialog
+          booking={booking}
+          open={open}
+          onClose={() => setOpen(false)}
+          mechanic={
+            showSelectedProvider
+              ? {
+                  name: selectedOffer?.fullName,
+                  businessName: selectedOffer?.businessName || providerProfile?.businessName,
+                  avatarUrl: selectedOffer?.avatarUrl,
+                  ratingAvg: providerProfile?.ratingAvg ?? selectedOffer?.ratingAvg,
+                  ratingCount: providerProfile?.ratingCount ?? selectedOffer?.ratingCount,
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Chi tiết yêu cầu cứu hộ"
+          footer={<Button onClick={() => setOpen(false)}>Đóng</Button>}
+        >
+          <div className={styles.modalBody}>
             <div className={styles.modalRow}>
-              <span>Cơ sở thợ sửa xe</span>
-              <strong>
-                {providerProfile.businessName || 'Thợ sửa xe MotoFix'}
-                {providerProfile.ratingAvg != null
-                  ? ` · ${providerProfile.ratingAvg.toFixed(1)}★ (${providerProfile.ratingCount})`
-                  : ''}
-              </strong>
+              <span>Mã đơn</span>
+              <strong>{booking.id}</strong>
             </div>
-          )}
-
-          {booking.media && booking.media.length > 0 && (
-            <div className={styles.mediaSection}>
-              <span className={styles.mediaTitle}>
-                Ảnh / video đính kèm ({booking.media.length})
-              </span>
-              <div className={styles.mediaGrid}>
-                {booking.media.map((m, idx) => {
-                  const safeUrl = toSafeHttpUrl(m.url);
-                  if (!safeUrl) return null;
-                  return m.type === 'IMAGE' ? (
-                    <a
-                      key={`${safeUrl}-${idx}`}
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.mediaThumb}
-                    >
-                      <img src={safeUrl} alt={`Ảnh sự cố ${idx + 1}`} loading="lazy" />
-                    </a>
-                  ) : (
-                    <a
-                      key={`${safeUrl}-${idx}`}
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.videoLink}
-                    >
-                      Xem video {idx + 1}
-                    </a>
-                  );
-                })}
+            <div className={styles.modalRow}>
+              <span>Trạng thái</span>
+              <strong>{statusMeta.label}</strong>
+            </div>
+            <div className={styles.modalRow}>
+              <span>Xe cần sửa</span>
+              <strong>{vehicleTitle}</strong>
+            </div>
+            <div className={styles.modalRow}>
+              <span>Biển số</span>
+              <strong>{booking.vehicleLicensePlate || 'Chưa cung cấp'}</strong>
+            </div>
+            <div className={styles.modalRow}>
+              <span>Mô tả sự cố</span>
+              <strong>{booking.problemDescription}</strong>
+            </div>
+            <div className={styles.modalRow}>
+              <span>Vị trí cứu hộ</span>
+              <strong>{booking.address || `${booking.latitude}, ${booking.longitude}`}</strong>
+            </div>
+            <div className={styles.modalRow}>
+              <span>Thời gian tạo</span>
+              <strong>{formatBackendDateTime(booking.createdAt)}</strong>
+            </div>
+            {booking.status === 'COMPLETED' && (
+              <>
+                <div className={styles.modalRow}>
+                  <span>Hoàn tất thanh toán</span>
+                  <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
+                </div>
+                <div className={styles.modalRow}>
+                  <span>Phương thức thanh toán</span>
+                  <strong>{formatPaymentMethodLabel(booking.paymentMethod)}</strong>
+                </div>
+              </>
+            )}
+            {booking.media && booking.media.length > 0 && (
+              <div className={styles.mediaSection}>
+                <span className={styles.mediaTitle}>
+                  Ảnh / video đính kèm ({booking.media.length})
+                </span>
+                <div className={styles.mediaGrid}>
+                  {booking.media.map((m, idx) => {
+                    const safeUrl = toSafeHttpUrl(m.url);
+                    if (!safeUrl) return null;
+                    return m.type === 'IMAGE' ? (
+                      <a
+                        key={`${safeUrl}-${idx}`}
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.mediaThumb}
+                      >
+                        <img src={safeUrl} alt={`Ảnh sự cố ${idx + 1}`} loading="lazy" />
+                      </a>
+                    ) : (
+                      <a
+                        key={`${safeUrl}-${idx}`}
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.videoLink}
+                      >
+                        Xem video {idx + 1}
+                      </a>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <p className={styles.dtoLimitNote}>
-            {role === 'CUSTOMER'
-              ? booking.providerId
-                ? `Mã hồ sơ thợ đã phân công: ${booking.providerId}.`
-                : 'Chưa có thợ được phân công cho đơn này.'
-              : `Mã khách hàng: ${booking.customerId}.`}
-          </p>
-        </div>
-      </Modal>
+            <p className={styles.dtoLimitNote}>Mã khách hàng: {booking.customerId}.</p>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

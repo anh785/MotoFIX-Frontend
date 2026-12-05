@@ -132,7 +132,7 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
         expect((await activePatchPromise).status()).toBe(200);
       }
 
-      // 2. Customer creates booking -> Provider accepts -> Customer views offer modal (with reviews section) & selects -> en-route -> inspecting -> quote v1 -> v2 -> WAITING_PAYMENT
+      // 2. Customer creates booking -> Provider accepts -> Customer views offer details & selects -> en-route -> inspecting -> quote v1 -> v2 -> WAITING_PAYMENT
       await loginThroughUi(customerPage, CUSTOMER_EMAIL);
       await expect(customerPage).toHaveURL(/\/customer$/, { timeout: 15_000 });
       const bookingId = await createCustomerBookingViaUi(
@@ -160,8 +160,10 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
 
       await expect(customerPage.getByText('Gara E2E MotoFix')).toBeVisible({ timeout: 20_000 });
       await customerPage.getByRole('button', { name: 'Xem chi tiết' }).first().click();
-      await expect(customerPage.getByText('Đánh giá gần đây của khách hàng')).toBeVisible();
-      await customerPage.getByRole('button', { name: 'Đóng', exact: true }).click();
+      const mechanicDialog = customerPage.getByRole('dialog', { name: 'Chi tiết thợ sửa xe' });
+      await expect(mechanicDialog.getByText('Gara E2E MotoFix')).toBeVisible();
+      await expect(mechanicDialog.getByText('Đánh giá gần đây của khách hàng')).toHaveCount(0);
+      await mechanicDialog.getByRole('button', { name: 'Đóng hộp thoại' }).click();
 
       await customerPage.getByRole('button', { name: 'Chọn thợ' }).first().click();
       await customerPage
@@ -236,10 +238,13 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
         timeout: 15_000,
       });
       await providerPage.getByRole('button', { name: 'Hoàn thành sửa chữa' }).click();
-      await providerPage
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Xác nhận hoàn thành' })
-        .click();
+      const completeDialog = providerPage.getByRole('dialog', {
+        name: 'Xác nhận hoàn thành sửa chữa',
+      });
+      for (const item of await completeDialog.getByRole('checkbox').all()) {
+        await item.check();
+      }
+      await completeDialog.getByRole('button', { name: 'Xác nhận hoàn thành' }).click();
 
       // 3. Verify WAITING_PAYMENT on both sides (Customer cannot confirm payment)
       await expect(customerPage.getByText('Thợ đã sửa xong – Chờ thanh toán')).toBeVisible({
@@ -297,6 +302,12 @@ test.describe('Phase 08 LIVE – Payment, Reviews, History & Revenue E2E', () =>
       await expect(
         customerPage.getByRole('heading', { name: 'Đánh giá thợ sửa xe' }),
       ).toBeVisible();
+
+      await expect(customerPage.getByRole('article', { name: /Báo giá phiên bản/ })).toHaveCount(0);
+      await customerPage.getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
+      const receipt = customerPage.getByRole('dialog', { name: 'Chi tiết báo giá' });
+      await expect(receipt.getByRole('article', { name: /Báo giá phiên bản/ })).toBeVisible();
+      await receipt.getByRole('button', { name: 'Đóng', exact: true }).click();
 
       // Chat is read-only after COMPLETED, old message still visible
       await customerPage.getByRole('button', { name: /Trò chuyện với thợ/i }).click();

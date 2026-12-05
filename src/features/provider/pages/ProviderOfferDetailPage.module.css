@@ -21,6 +21,12 @@
   text-decoration: underline;
 }
 
+.pageTitle {
+  font-size: clamp(23px, 3vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
@@ -44,8 +50,9 @@
 }
 
 .codeSub {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--subtext);
+  overflow-wrap: anywhere;
 }
 
 .vehicleTitle {
@@ -63,10 +70,10 @@
 }
 
 .infoRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 10px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: 12px;
+  padding: 11px 0;
   border-bottom: 1px solid var(--border-subtle);
   font-size: 13.5px;
 }
@@ -82,8 +89,7 @@
 
 .infoRow strong {
   color: var(--text);
-  text-align: right;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .countdownStrong {
@@ -100,7 +106,7 @@
 
 .mapBox {
   position: relative;
-  height: 270px;
+  height: clamp(210px, 34dvh, 310px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
@@ -177,7 +183,8 @@
 }
 
 .actionRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -282,6 +289,12 @@
 
 @media (max-width: 560px) {
   .priceGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .actionRow {
     grid-template-columns: 1fr;
   }
 }

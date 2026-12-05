@@ -46,6 +46,9 @@ const CustomerHomePage = lazy(() =>
     default: m.CustomerHomePage,
   })),
 );
+const SiteInfoPage = lazy(() =>
+  import('@/components/layout/SiteInfoPage').then((m) => ({ default: m.SiteInfoPage })),
+);
 const CustomerBookingsPage = lazy(() =>
   import('@/features/customer/pages/CustomerBookingsPage').then((m) => ({
     default: m.CustomerBookingsPage,
@@ -149,6 +152,7 @@ export function AppRoutes() {
 
             <Route path="/customer" element={<CustomerLayout />}>
               <Route index element={<CustomerHomePage />} />
+              <Route path="info/:topic" element={<SiteInfoPage homePath="/customer" />} />
               <Route path="bookings" element={<CustomerBookingsPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="vehicles" element={<VehiclesPage />} />
@@ -162,6 +166,7 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={['PROVIDER']} />}>
             <Route path="/provider" element={<ProviderLayout />}>
               <Route index element={<ProviderHomePage />} />
+              <Route path="info/:topic" element={<SiteInfoPage homePath="/provider" />} />
               <Route path="offers/:offerId" element={<ProviderOfferDetailPage mode="incoming" />} />
               <Route
                 path="accepted-offers/:offerId"

@@ -59,7 +59,7 @@ export function LoginPage() {
     <div className={styles.page}>
       <div className={styles.card}>
         <div className={styles.header}>
-          <BrandLogo theme="customer" subtitle="CỨU HỘ XE MÁY LƯU ĐỘNG" />
+          <BrandLogo size="large" theme="customer" subtitle="CỨU HỘ XE MÁY LƯU ĐỘNG" />
           <h1 className={styles.title}>Đăng nhập tài khoản</h1>
           <p className={styles.subtitle}>Đăng nhập bằng tài khoản MotoFix của bạn để tiếp tục.</p>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -24,12 +24,13 @@ import {
   useSelectOfferMutation,
   useTriggerSearchRoundMutation,
 } from '@/features/bookings/hooks/useBookingFlow';
-import { formatBackendDateTime } from '@/features/bookings/utils/phase08Utils';
-import { useProviderReviews } from '@/features/provider/hooks/useProviderData';
+import {
+  MechanicIdentity,
+  RescueRequestDialog,
+} from '@/features/bookings/components/RescueRequestDialog';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import type { ActiveBooking, BookingOfferSummary } from '@/types/booking';
 import { cn } from '@/utils/cn';
-import { toSafeHttpUrl } from '@/utils/safeUrl';
 import styles from './BookingSearchingPage.module.css';
 
 const FLOW_STEPS = ['Tìm thợ', 'Thợ đến', 'Khám xe', 'Sửa xe', 'Thanh toán'];
@@ -99,6 +100,12 @@ export function BookingSearchingPage({
   const cancelMutation = useCancelBookingMutation(bookingId ?? '');
 
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const sheetDrag = useRef<{ id: number; y: number; height: number; layoutHeight: number } | null>(
+    null,
+  );
+  const draggedSheet = useRef(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<BookingOfferSummary | null>(null);
   const [offerToConfirm, setOfferToConfirm] = useState<BookingOfferSummary | null>(null);
@@ -106,11 +113,6 @@ export function BookingSearchingPage({
   const [cancelReason, setCancelReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-
-  const selectedProviderReviewsQuery = useProviderReviews(
-    selectedOffer?.providerId,
-    Boolean(selectedOffer?.providerId),
-  );
 
   const countdownVerifiedForRef = useRef<string | null>(null);
   const searchLockRef = useRef(false);
@@ -148,6 +150,47 @@ export function BookingSearchingPage({
     countdownVerifiedForRef.current = tokenKey;
     void refetchBooking();
   }, [isSearching, booking, remainingWaitSec, refetchBooking]);
+
+  const startSheetDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const sheet = sheetRef.current;
+    const layout = sheet?.parentElement;
+    if (!sheet || !layout) return;
+
+    draggedSheet.current = false;
+    sheetDrag.current = {
+      id: event.pointerId,
+      y: event.clientY,
+      height: sheet.getBoundingClientRect().height,
+      layoutHeight: layout.getBoundingClientRect().height,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveSheet = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = sheetDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const delta = drag.y - event.clientY;
+    if (!draggedSheet.current && Math.abs(delta) < 6) return;
+    draggedSheet.current = true;
+    setDragHeight(
+      Math.min(drag.layoutHeight * 0.8, Math.max(drag.layoutHeight * 0.48, drag.height + delta)),
+    );
+  };
+
+  const endSheetDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = sheetDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    if (
+      event.type === 'pointerup' &&
+      draggedSheet.current &&
+      Math.abs(drag.y - event.clientY) >= 28
+    ) {
+      setSheetExpanded(drag.y > event.clientY);
+    }
+    sheetDrag.current = null;
+    setDragHeight(null);
+  };
 
   const currentRound = booking.searchRound ?? 1;
   const currentRadiusKm = getRadiusForRound(currentRound, booking.searchRadiusKm);
@@ -279,13 +322,29 @@ export function BookingSearchingPage({
           </div>
 
           <section
-            className={cn(styles.searchSheet, sheetExpanded && styles.searchSheetExpanded)}
+            ref={sheetRef}
+            className={cn(
+              styles.searchSheet,
+              sheetExpanded && styles.searchSheetExpanded,
+              dragHeight != null && styles.sheetDragging,
+            )}
+            style={dragHeight != null ? { height: dragHeight } : undefined}
             aria-label="Thông tin tìm thợ sửa xe"
           >
             <button
               type="button"
               className={styles.sheetHandle}
-              onClick={() => setSheetExpanded((prev) => !prev)}
+              onPointerDown={startSheetDrag}
+              onPointerMove={moveSheet}
+              onPointerUp={endSheetDrag}
+              onPointerCancel={endSheetDrag}
+              onLostPointerCapture={endSheetDrag}
+              onClick={(event) => {
+                if (event.detail === 0 || !draggedSheet.current) setSheetExpanded((prev) => !prev);
+                draggedSheet.current = false;
+              }}
+              aria-controls="booking-search-results"
+              aria-expanded={sheetExpanded}
               aria-label={sheetExpanded ? 'Thu gọn bảng tìm thợ' : 'Mở rộng bảng tìm thợ'}
             >
               <span className={styles.handlePill} aria-hidden="true" />
@@ -303,18 +362,19 @@ export function BookingSearchingPage({
                   </small>
                 </div>
 
-                <button
+                <Button
                   type="button"
-                  className={styles.quietCancel}
+                  variant="danger"
+                  className={styles.cancelButton}
                   disabled={cancelMutation.isPending}
                   onClick={() => setCancelOpen(true)}
                 >
                   Hủy đơn
-                </button>
+                </Button>
               </div>
             </div>
 
-            <div className={styles.sheetContent}>
+            <div className={styles.sheetContent} id="booking-search-results">
               <div className={styles.sheetBooking}>
                 <div className={styles.sheetBookingHead}>
                   <b>
@@ -515,200 +575,66 @@ export function BookingSearchingPage({
         </div>
       </div>
 
-      <Modal
+      <RescueRequestDialog
+        booking={booking}
         open={summaryOpen}
         onClose={() => setSummaryOpen(false)}
-        title="Chi tiết yêu cầu cứu hộ"
-        footer={<Button onClick={() => setSummaryOpen(false)}>Đóng</Button>}
-      >
-        <div className={styles.summaryModalList}>
-          <div className={styles.summaryRow}>
-            <span>Mã đơn</span>
-            <strong>{booking.id}</strong>
-          </div>
-          <div className={styles.summaryRow}>
-            <span>Xe cần sửa</span>
-            <strong>{vehicleTitle}</strong>
-          </div>
-          <div className={styles.summaryRow}>
-            <span>Biển số</span>
-            <strong>{booking.vehicleLicensePlate || 'Chưa cung cấp'}</strong>
-          </div>
-          <div className={styles.summaryRow}>
-            <span>Mô tả sự cố</span>
-            <strong>{booking.problemDescription}</strong>
-          </div>
-          <div className={styles.summaryRow}>
-            <span>Vị trí cứu hộ</span>
-            <strong>{booking.address || `${booking.latitude}, ${booking.longitude}`}</strong>
-          </div>
-          {booking.media && booking.media.length > 0 && (
-            <div className={styles.summaryMediaSection}>
-              <span className={styles.summaryMediaTitle}>
-                Ảnh / video đính kèm ({booking.media.length})
-              </span>
-              <div className={styles.summaryMediaGrid}>
-                {booking.media.map((m, idx) => {
-                  const safeUrl = toSafeHttpUrl(m.url);
-                  if (!safeUrl) return null;
-                  return m.type === 'IMAGE' ? (
-                    <a
-                      key={`${safeUrl}-${idx}`}
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.summaryMediaTile}
-                    >
-                      <img src={safeUrl} alt={`Ảnh sự cố ${idx + 1}`} loading="lazy" />
-                    </a>
-                  ) : (
-                    <a
-                      key={`${safeUrl}-${idx}`}
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.summaryVideoLink}
-                    >
-                      Xem video {idx + 1}
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </Modal>
+      />
 
       <Modal
         open={Boolean(selectedOffer)}
         onClose={() => setSelectedOffer(null)}
-        title="Thông tin thợ đã đồng ý"
+        title="Chi tiết thợ sửa xe"
+        wide
         footer={
-          <div style={{ display: 'flex', gap: 8, width: '100%', justifyContent: 'flex-end' }}>
-            <Button variant="secondary" onClick={() => setSelectedOffer(null)}>
-              Đóng
+          selectedOffer?.status === 'ACCEPTED' && (
+            <Button
+              fullWidth
+              size="lg"
+              onClick={() => {
+                setSelectedOffer(null);
+                setOfferToConfirm(selectedOffer);
+              }}
+            >
+              Chọn thợ này
             </Button>
-            {selectedOffer && selectedOffer.status === 'ACCEPTED' && (
-              <Button
-                onClick={() => {
-                  const target = selectedOffer;
-                  setSelectedOffer(null);
-                  setOfferToConfirm(target);
-                }}
-              >
-                Chọn thợ này
-              </Button>
-            )}
-          </div>
+          )
         }
       >
         {selectedOffer && (
-          <div className={styles.summaryModalList}>
-            <div className={styles.summaryRow}>
-              <span>Họ tên thợ</span>
-              <strong>{selectedOffer.fullName || 'Chưa cập nhật'}</strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Cơ sở sửa xe</span>
-              <strong>{selectedOffer.businessName || 'Thợ tự do'}</strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Đánh giá</span>
-              <strong>
-                {selectedOffer.ratingAvg != null
-                  ? `${selectedOffer.ratingAvg.toFixed(1)} / 5`
-                  : 'Chưa có'}{' '}
-                ({selectedOffer.ratingCount} lượt)
-              </strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Khoảng cách đường bộ</span>
-              <strong>{formatDistance(selectedOffer.distanceM)}</strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Thời gian lộ trình Mapbox</span>
-              <strong>
-                {selectedOffer.routeDurationSeconds != null
-                  ? `~${Math.max(1, Math.round(selectedOffer.routeDurationSeconds / 60))} phút`
-                  : 'Chưa có'}
-              </strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Thời gian dự kiến thợ báo</span>
-              <strong>
-                {selectedOffer.estimatedArrivalMinutes != null
-                  ? `${selectedOffer.estimatedArrivalMinutes} phút`
-                  : 'Chưa báo'}
-              </strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Khoảng giá dự kiến</span>
-              <strong>
-                {formatCurrency(selectedOffer.estimatedMin)} –{' '}
-                {formatCurrency(selectedOffer.estimatedMax)}
-              </strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Ghi chú của thợ</span>
-              <strong>{selectedOffer.note || 'Không có ghi chú'}</strong>
-            </div>
-
-            <div
-              style={{
-                borderTop: '1px solid var(--border)',
-                paddingTop: 12,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>
-                Đánh giá gần đây của khách hàng
-              </strong>
-              {selectedProviderReviewsQuery.isLoading ? (
-                <Skeleton height={54} width="100%" />
-              ) : selectedProviderReviewsQuery.isError ? (
-                <span style={{ fontSize: 12.5, color: 'var(--subtext)' }}>
-                  Không thể tải đánh giá của thợ lúc này.
-                </span>
-              ) : (selectedProviderReviewsQuery.data?.length ?? 0) === 0 ? (
-                <span style={{ fontSize: 12.5, color: 'var(--subtext)' }}>
-                  Thợ chưa có đánh giá nào từ khách hàng.
-                </span>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {(selectedProviderReviewsQuery.data ?? []).slice(0, 3).map((rev) => (
-                    <div
-                      key={rev.id}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 6,
-                        border: '1px solid var(--border)',
-                        backgroundColor: '#f8fafc',
-                        fontSize: 12.5,
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          marginBottom: 4,
-                        }}
-                      >
-                        <strong>{rev.customerName || 'Khách hàng'}</strong>
-                        <span style={{ color: '#f59e0b', fontWeight: 700 }}>{rev.rating}/5 ★</span>
-                      </div>
-                      <p style={{ margin: 0, color: 'var(--text)' }}>
-                        {rev.comment?.trim() || 'Khách hàng không để lại nhận xét.'}
-                      </p>
-                      <span style={{ fontSize: 11.5, color: 'var(--subtext)' }}>
-                        {formatBackendDateTime(rev.createdAt)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+          <div className={styles.mechanicDialog}>
+            <MechanicIdentity
+              name={selectedOffer.fullName}
+              businessName={selectedOffer.businessName}
+              avatarUrl={selectedOffer.avatarUrl}
+              ratingAvg={selectedOffer.ratingAvg}
+              ratingCount={selectedOffer.ratingCount}
+            />
+            <dl className={styles.mechanicMetrics}>
+              <div>
+                <dt>Thời gian dự kiến đến</dt>
+                <dd>
+                  {selectedOffer.estimatedArrivalMinutes != null
+                    ? `${selectedOffer.estimatedArrivalMinutes} phút`
+                    : 'Chưa báo'}
+                </dd>
+              </div>
+              <div>
+                <dt>Khoảng cách đường bộ</dt>
+                <dd>{formatDistance(selectedOffer.distanceM)}</dd>
+              </div>
+              <div className={styles.mechanicPrice}>
+                <dt>Khoảng giá dự kiến</dt>
+                <dd>
+                  {selectedOffer.estimatedMin != null && selectedOffer.estimatedMax != null
+                    ? `${formatCurrency(selectedOffer.estimatedMin)} – ${formatCurrency(selectedOffer.estimatedMax)}`
+                    : 'Chưa báo'}
+                </dd>
+              </div>
+            </dl>
+            <div className={styles.mechanicNote}>
+              <h3>Dự đoán sự cố và ghi chú của thợ</h3>
+              <p>{selectedOffer.note || 'Thợ chưa thêm ghi chú.'}</p>
             </div>
           </div>
         )}

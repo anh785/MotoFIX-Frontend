@@ -49,10 +49,7 @@ function formatWsBadge(status: ReturnType<typeof useWebSocketStatus>): {
 }
 
 function isNavItemActive(pathname: string, item: NavItem): boolean {
-  if (item.end) {
-    return pathname === item.to;
-  }
-  if (pathname === item.to || pathname.startsWith(`${item.to}/`)) {
+  if (pathname === item.to || (!item.end && pathname.startsWith(`${item.to}/`))) {
     return true;
   }
   if (item.matchPaths) {

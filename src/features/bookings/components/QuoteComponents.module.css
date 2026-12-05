@@ -83,12 +83,12 @@
 .quoteTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .quoteTable th {
   text-align: left;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--subtext);
   padding: 8px 6px;
@@ -112,12 +112,13 @@
 }
 
 .itemName {
+  overflow-wrap: anywhere;
   font-weight: 600;
   color: var(--text);
 }
 
 .itemDesc {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--subtext);
   margin-top: 2px;
 }

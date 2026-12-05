@@ -69,7 +69,7 @@ export function ResetPasswordPage() {
             <ArrowLeft size={16} />
             <span>Quay lại bước nhập email</span>
           </Link>
-          <BrandLogo theme="customer" subtitle="ĐẶT LẠI MẬT KHẨU" />
+          <BrandLogo size="large" theme="customer" subtitle="ĐẶT LẠI MẬT KHẨU" />
           <h1 className={styles.title}>Đặt lại mật khẩu mới</h1>
           <p className={styles.subtitle}>
             Nhập email, mã đặt lại mật khẩu và mật khẩu mới cho tài khoản của bạn.

@@ -1,8 +1,8 @@
 .container {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 1130px;
+  gap: 20px;
+  max-width: 1140px;
   margin: 0 auto;
 }
 
@@ -11,15 +11,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 4px 0 6px;
+  padding: clamp(14px, 3vw, 28px);
+  min-height: 168px;
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .greetingCopy {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .helloLine {
-  font-size: clamp(24px, 2.5vw, 30px);
+  font-size: clamp(25px, 3vw, 35px);
   font-weight: 850;
   letter-spacing: -0.9px;
   color: var(--text);
@@ -37,7 +42,7 @@
 }
 
 .heroImg {
-  width: 200px;
+  width: clamp(168px, 26vw, 280px);
   height: auto;
   flex-shrink: 0;
 }
@@ -59,6 +64,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
 }
 
@@ -251,7 +257,7 @@
 
 .processImg {
   flex: none;
-  width: clamp(170px, 19vw, 240px);
+  width: clamp(170px, 21vw, 270px);
   height: auto;
   align-self: flex-end;
   margin: 0 0 -6px;
@@ -298,26 +304,21 @@
 }
 
 .supportBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background-color: var(--white);
   color: var(--primary-dark);
-  border-color: var(--primary);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius);
   font-weight: 800;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 18px;
   font-size: 14.5px;
 }
 
-.supportBtn:hover:not(:disabled) {
+.supportBtn:hover {
   background-color: var(--primary-light);
-}
-
-.supportModalBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--text);
 }
 
 .skeletonBox {
@@ -341,15 +342,15 @@
     gap: 12px;
   }
 
-  .processArrow,
-  .processImg {
+  .processArrow {
     display: none;
   }
 }
 
 @media (max-width: 699px) {
   .greeting {
-    padding: 0 0 2px;
+    min-height: 0;
+    gap: 8px;
   }
 
   .activeCard {
@@ -358,7 +359,7 @@
   }
 
   .helloLine {
-    font-size: 21px;
+    font-size: clamp(22px, 5vw, 26px);
   }
 
   .greetingSub {
@@ -366,7 +367,7 @@
   }
 
   .heroImg {
-    width: 116px;
+    width: clamp(92px, 31vw, 170px);
   }
 
   .sectionTitle {
@@ -386,8 +387,23 @@
     display: none;
   }
 
-  .processBox,
-  .supportBox {
-    display: none;
+  .processBox {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .processImg {
+    width: min(68%, 245px);
+    align-self: center;
+    margin: 0;
+  }
+
+  .supportLeft {
+    flex-basis: 100%;
+  }
+
+  .supportBtn {
+    width: 100%;
   }
 }

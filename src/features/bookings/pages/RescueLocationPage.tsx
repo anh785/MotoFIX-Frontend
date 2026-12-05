@@ -325,19 +325,6 @@ export function RescueLocationPage() {
           </p>
         </div>
 
-        <div className={styles.mapFrame}>
-          <MotoFixMap
-            marker={markerCoord}
-            interactiveMarker
-            locating={gpsLoading}
-            onLocateClick={handleUseGps}
-            onSelectCoordinate={(coord) => {
-              void resolveCoordinateAddress(coord);
-            }}
-          />
-          <span className={styles.mapTip}>Chạm bản đồ hoặc kéo ghim để chỉnh điểm cứu hộ</span>
-        </div>
-
         <Card padding="md" className={styles.footerCard}>
           <div className={styles.searchBarRow}>
             <div className={styles.inputBox}>
@@ -411,7 +398,22 @@ export function RescueLocationPage() {
               <span>{locationError}</span>
             </div>
           )}
+        </Card>
 
+        <div className={styles.mapFrame}>
+          <MotoFixMap
+            marker={markerCoord}
+            interactiveMarker
+            locating={gpsLoading}
+            onLocateClick={handleUseGps}
+            onSelectCoordinate={(coord) => {
+              void resolveCoordinateAddress(coord);
+            }}
+          />
+          <span className={styles.mapTip}>Chạm bản đồ hoặc kéo ghim để chỉnh điểm cứu hộ</span>
+        </div>
+
+        <Card padding="md" className={styles.footerCard}>
           {confirmed ? (
             <div className={styles.confirmedBox}>
               <CheckCircle2 size={18} className={styles.confirmedIcon} aria-hidden="true" />

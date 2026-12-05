@@ -53,7 +53,7 @@ export function ForgotPasswordPage() {
             <ArrowLeft size={16} />
             <span>Quay lại đăng nhập</span>
           </Link>
-          <BrandLogo theme="customer" subtitle="KHÔI PHỤC MẬT KHẨU" />
+          <BrandLogo size="large" theme="customer" subtitle="KHÔI PHỤC MẬT KHẨU" />
           <h1 className={styles.title}>Quên mật khẩu</h1>
           <p className={styles.subtitle}>
             Nhập email tài khoản của bạn để yêu cầu mã đặt lại mật khẩu.

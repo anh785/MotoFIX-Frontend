@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { ClipboardList, Home, User, Wallet } from 'lucide-react';
+import { Outlet, useMatch } from 'react-router-dom';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { getSiteInfoTitles } from '@/components/layout/siteInfo';
 import { useActiveBooking, useActiveBookingSync } from '@/features/bookings/hooks/useActiveBooking';
 import { useRealtimeNotifications } from '@/features/notifications/hooks/useRealtimeNotifications';
 import { useProviderProfile } from '@/features/provider/hooks/useProviderData';
@@ -8,14 +10,21 @@ import { useProviderRealtimeSync } from '@/features/provider/hooks/useProviderRe
 import { providerLocationService } from '@/features/provider/services/providerLocationService';
 import { useAuthStore } from '@/stores/authStore';
 import { AppShell, type NavItem } from './AppShell';
+import { FlowLayout } from './FlowLayout';
 
 const PROVIDER_NAV: NavItem[] = [
-  { to: '/provider', label: 'Trang chủ', icon: <Home size={19} />, end: true },
+  {
+    to: '/provider',
+    label: 'Trang chủ',
+    icon: <Home size={19} />,
+    end: true,
+    matchPaths: ['/provider/offers'],
+  },
   {
     to: '/provider/bookings',
     label: 'Đơn của tôi',
     icon: <ClipboardList size={19} />,
-    matchPaths: ['/provider/offers', '/provider/accepted-offers', '/provider/bookings'],
+    matchPaths: ['/provider/accepted-offers'],
   },
   { to: '/provider/revenue', label: 'Doanh thu', icon: <Wallet size={19} /> },
   {
@@ -32,6 +41,7 @@ const PROVIDER_NAV: NavItem[] = [
 ];
 
 const PROVIDER_PAGE_TITLES: Record<string, string> = {
+  ...getSiteInfoTitles('/provider'),
   '/provider': 'Yêu cầu cứu hộ',
   '/provider/bookings': 'Đơn của tôi',
   '/provider/revenue': 'Doanh thu',
@@ -43,6 +53,7 @@ const PROVIDER_PAGE_TITLES: Record<string, string> = {
 };
 
 export function ProviderLayout() {
+  const isJobDetail = useMatch('/provider/bookings/:bookingId');
   const userId = useAuthStore((state) => state.user?.id);
   const { data: providerProfile } = useProviderProfile();
   const { data: activeBooking } = useActiveBooking();
@@ -73,6 +84,20 @@ export function ProviderLayout() {
       providerLocationService.stopTracking();
     };
   }, []);
+
+  if (isJobDetail) {
+    return (
+      <FlowLayout
+        title="Chi tiết đơn cứu hộ"
+        subtitle="MotoFix · Đối tác thợ"
+        theme="provider"
+        backTo="/provider/bookings"
+        backLabel="Về Đơn của tôi"
+      >
+        <Outlet />
+      </FlowLayout>
+    );
+  }
 
   return (
     <AppShell

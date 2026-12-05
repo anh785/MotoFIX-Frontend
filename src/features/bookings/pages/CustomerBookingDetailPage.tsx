@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, History, Info, Wallet, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, History, Info, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
-import { Button, ConfirmDialog, ErrorState, Skeleton } from '@/components/ui';
+import { Button, ConfirmDialog, ErrorState, Modal, Skeleton } from '@/components/ui';
 import { FlowChatWidget } from '@/features/chat/components/FlowChatWidget';
 import { usePublicProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
@@ -76,6 +76,7 @@ export function CustomerBookingDetailPage({
 
   const [quoteToAccept, setQuoteToAccept] = useState<QuoteResponse | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [quoteDetailsOpen, setQuoteDetailsOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -209,15 +210,19 @@ export function CustomerBookingDetailPage({
                   <span>Thời điểm hoàn tất</span>
                   <strong>{formatBackendDateTime(booking.completedAt ?? booking.updatedAt)}</strong>
                 </div>
+                {acceptedQuote && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className={styles.receiptDetails}
+                    onClick={() => setQuoteDetailsOpen(true)}
+                  >
+                    Xem chi tiết
+                  </Button>
+                )}
               </div>
 
               <ReviewBlock booking={booking} onRefetchBooking={onRefetchBooking} />
-
-              {acceptedQuote && (
-                <div style={{ width: '100%', textAlign: 'left' }}>
-                  <QuoteCard quote={acceptedQuote} role="CUSTOMER" />
-                </div>
-              )}
 
               <div className={styles.actionToolsRow} style={{ width: '100%' }}>
                 {quotes.length > 0 && (
@@ -443,8 +448,6 @@ export function CustomerBookingDetailPage({
                 <Skeleton height={160} width="100%" />
               ) : (
                 <>
-                  {acceptedQuote && <QuoteCard quote={acceptedQuote} role="CUSTOMER" />}
-
                   <div className={styles.actionToolsRow}>
                     <Button
                       type="button"
@@ -474,9 +477,9 @@ export function CustomerBookingDetailPage({
               <Button
                 type="button"
                 variant="danger"
-                size="sm"
+                size="lg"
+                className={styles.customerCancelButton}
                 onClick={() => setCancelOpen(true)}
-                leftIcon={<Wallet size={14} style={{ display: 'none' }} />}
               >
                 Hủy đơn cứu hộ
               </Button>
@@ -484,6 +487,18 @@ export function CustomerBookingDetailPage({
           )}
         </section>
       </div>
+
+      {booking.status === 'COMPLETED' && acceptedQuote && (
+        <Modal
+          open={quoteDetailsOpen}
+          onClose={() => setQuoteDetailsOpen(false)}
+          title="Chi tiết báo giá"
+          wide
+          footer={<Button onClick={() => setQuoteDetailsOpen(false)}>Đóng</Button>}
+        >
+          <QuoteCard quote={acceptedQuote} role="CUSTOMER" />
+        </Modal>
+      )}
 
       <QuoteHistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} quotes={quotes} />
 

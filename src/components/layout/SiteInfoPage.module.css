@@ -1,0 +1,71 @@
+.page {
+  width: min(100%, 900px);
+  margin-inline: auto;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--primary-dark);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.title {
+  margin: 4px 0 20px;
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.025em;
+}
+
+.card {
+  display: grid;
+  gap: 18px;
+  padding: clamp(18px, 4vw, 26px);
+  overflow-wrap: anywhere;
+}
+
+.card > :not(:last-child) {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 18px;
+}
+
+.card h3,
+.card summary {
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.card summary {
+  cursor: pointer;
+}
+
+.card p {
+  margin-top: 8px;
+  color: var(--subtext);
+  line-height: 1.6;
+}
+
+.card a,
+.related a {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 16px;
+}
+
+.related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

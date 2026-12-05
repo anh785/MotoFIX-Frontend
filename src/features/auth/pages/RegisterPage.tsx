@@ -61,7 +61,7 @@ export function RegisterPage() {
             <ArrowLeft size={16} />
             <span>Quay lại đăng nhập</span>
           </Link>
-          <BrandLogo theme="customer" subtitle="CỨU HỘ XE MÁY LƯU ĐỘNG" />
+          <BrandLogo size="large" theme="customer" subtitle="CỨU HỘ XE MÁY LƯU ĐỘNG" />
           <h1 className={styles.title}>Đăng ký tài khoản</h1>
           <p className={styles.subtitle}>
             Tạo tài khoản khách hàng MotoFix để sử dụng dịch vụ cứu hộ xe máy.

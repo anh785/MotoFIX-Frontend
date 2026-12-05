@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import logoMarkBlue from '@/assets/images/logo-mark-blue.png';
 import logoMarkRed from '@/assets/images/logo-mark.png';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { cn } from '@/utils/cn';
@@ -12,6 +13,7 @@ export interface FlowLayoutProps {
   backTo: string;
   backLabel?: string;
   fullBleed?: boolean;
+  theme?: 'customer' | 'provider';
   children: ReactNode;
 }
 
@@ -21,10 +23,13 @@ export function FlowLayout({
   backTo,
   backLabel = 'Quay lại',
   fullBleed = false,
+  theme = 'customer',
   children,
 }: FlowLayoutProps) {
+  const isProvider = theme === 'provider';
+
   return (
-    <div className={styles.flowShell}>
+    <div className={styles.flowShell} data-theme={theme}>
       <header className={styles.flowTopbar}>
         <Link to={backTo} className={styles.flowBack} aria-label={backLabel} title={backLabel}>
           <ArrowLeft size={19} />
@@ -37,8 +42,12 @@ export function FlowLayout({
 
         <NotificationBell />
 
-        <Link to="/customer" className={styles.flowBrandMark} aria-label="Về trang chủ MotoFix">
-          <img src={logoMarkRed} alt="MotoFix" />
+        <Link
+          to={isProvider ? '/provider' : '/customer'}
+          className={styles.flowBrandMark}
+          aria-label="Về trang chủ MotoFix"
+        >
+          <img src={isProvider ? logoMarkBlue : logoMarkRed} alt="MotoFix" />
         </Link>
       </header>
 

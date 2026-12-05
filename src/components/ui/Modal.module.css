@@ -61,3 +61,51 @@
   gap: var(--space-2);
   margin-top: var(--space-6);
 }
+
+.wide {
+  width: min(100%, 600px);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wide .head,
+.wide .body,
+.wide .footer {
+  padding-inline: clamp(16px, 4vw, 28px);
+}
+
+.wide .head {
+  margin: 0;
+  padding-block: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wide .title {
+  font-size: clamp(20px, 4vw, 25px);
+}
+
+.wide .body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 16px;
+}
+
+.wide .footer {
+  margin: 0;
+  padding-block: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.closeBtn {
+  flex-shrink: 0;
+}
+
+.eyebrow {
+  color: var(--subtext);
+  font-size: 13px;
+  margin-bottom: 5px;
+}

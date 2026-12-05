@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { cn } from '@/utils/cn';
 import styles from './Modal.module.css';
 
 export interface ModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  eyebrow?: string;
+  wide?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   closeDisabled?: boolean;
@@ -16,6 +19,8 @@ export function Modal({
   open,
   onClose,
   title,
+  eyebrow,
+  wide = false,
   children,
   footer,
   closeDisabled = false,
@@ -50,15 +55,18 @@ export function Modal({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={styles.dialog}
+        className={cn(styles.dialog, wide && styles.wide)}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
         <div className={styles.head}>
-          <h2 id={titleId} className={styles.title}>
-            {title}
-          </h2>
+          <div>
+            {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}
+            <h2 id={titleId} className={styles.title}>
+              {title}
+            </h2>
+          </div>
           <button
             type="button"
             className={styles.closeBtn}

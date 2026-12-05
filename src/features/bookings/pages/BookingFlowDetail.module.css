@@ -391,3 +391,23 @@
     font-size: 19px;
   }
 }
+
+.receiptDetails {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.providerCancelButton {
+  min-width: 156px;
+}
+
+.customerCancelButton {
+  min-width: 156px;
+}
+
+@media (max-width: 560px) {
+  .providerCancelButton,
+  .customerCancelButton {
+    width: 100%;
+  }
+}

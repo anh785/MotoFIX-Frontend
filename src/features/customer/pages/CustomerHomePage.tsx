@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
   ArrowRight,
   BatteryCharging,
@@ -11,12 +11,12 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
-import heroScooter from '@/assets/images/hero-scooter.svg';
-import processScooter from '@/assets/images/process-scooter.svg';
-import { Badge, Button, Card, ErrorState, Modal, Skeleton } from '@/components/ui';
-import { OFFICIAL_CONTACT } from '@/config/contact';
+import heroScooter from '@/assets/images/rescue-rider.webp';
+import processScooter from '@/assets/images/rescue-repair.webp';
+import { Badge, Button, Card, ErrorState, Skeleton } from '@/components/ui';
+import { SITE_INFO_LINK_STATE } from '@/components/layout/siteInfo';
 import { useCurrentUserProfile } from '@/features/auth/hooks/useCurrentUserProfile';
 import { useActiveBooking, useActiveBookingSync } from '@/features/bookings/hooks/useActiveBooking';
 import { useRescueDraftStore } from '@/features/bookings/stores/rescueDraftStore';
@@ -51,7 +51,6 @@ export function CustomerHomePage() {
   useActiveBookingSync(activeBooking?.id);
 
   const setProblemDescription = useRescueDraftStore((state) => state.setProblemDescription);
-  const [supportOpen, setSupportOpen] = useState(false);
 
   const fullName = profile?.fullName || sessionUser?.fullName || 'bạn';
   const shortName = fullName.trim().split(/\s+/).slice(-2).join(' ');
@@ -86,7 +85,7 @@ export function CustomerHomePage() {
           </h2>
           <p className={styles.greetingSub}>Xe gặp vấn đề? MotoFix luôn sẵn sàng hỗ trợ bạn.</p>
         </div>
-        <img src={heroScooter} alt="Minh họa xe máy cứu hộ MotoFix" className={styles.heroImg} />
+        <img src={heroScooter} alt="" width={840} height={572} className={styles.heroImg} />
       </section>
 
       {bookingLoading ? (
@@ -133,7 +132,7 @@ export function CustomerHomePage() {
         </section>
       ) : null}
 
-      {!bookingError && (
+      {!bookingError && !activeBooking && (
         <section className={styles.ctaBanner}>
           <Button
             size="lg"
@@ -143,7 +142,7 @@ export function CustomerHomePage() {
             rightIcon={<ArrowRight size={18} />}
             onClick={handlePrimaryRescueClick}
           >
-            {hasActiveBooking ? 'Theo dõi đơn cứu hộ' : 'Yêu cầu cứu hộ'}
+            Yêu cầu cứu hộ
           </Button>
         </section>
       )}
@@ -233,7 +232,9 @@ export function CustomerHomePage() {
 
         <img
           src={processScooter}
-          alt="Quy trình cứu hộ MotoFix"
+          alt=""
+          width={840}
+          height={554}
           loading="lazy"
           className={styles.processImg}
         />
@@ -249,35 +250,14 @@ export function CustomerHomePage() {
             </span>
           </div>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
+        <Link
+          to="/customer/info/contact"
+          state={SITE_INFO_LINK_STATE}
           className={styles.supportBtn}
-          onClick={() => setSupportOpen(true)}
         >
           Liên hệ hỗ trợ
-        </Button>
+        </Link>
       </section>
-
-      <Modal
-        open={supportOpen}
-        onClose={() => setSupportOpen(false)}
-        title="Hỗ trợ khách hàng MotoFix"
-        footer={<Button onClick={() => setSupportOpen(false)}>Đóng</Button>}
-      >
-        <div className={styles.supportModalBody}>
-          <p>
-            Bạn có thể theo dõi trạng thái đơn trực tiếp tại mục Đơn của tôi hoặc cập nhật thông tin
-            tài khoản, phương tiện tại mục Tài khoản.
-          </p>
-          <p>
-            <strong>Hotline:</strong> {OFFICIAL_CONTACT.hotline ?? 'Đang cập nhật'}
-          </p>
-          <p>
-            <strong>Email hỗ trợ:</strong> {OFFICIAL_CONTACT.email ?? 'Đang cập nhật'}
-          </p>
-        </div>
-      </Modal>
     </div>
   );
 }

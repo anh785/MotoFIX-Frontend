@@ -35,7 +35,7 @@
 
 .mapFrame {
   position: relative;
-  height: clamp(280px, 42dvh, 420px);
+  height: clamp(250px, 40dvh, 420px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;

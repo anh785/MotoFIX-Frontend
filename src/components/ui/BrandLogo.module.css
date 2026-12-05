@@ -36,3 +36,17 @@
   text-transform: uppercase;
   color: var(--subtext);
 }
+
+.large .mark {
+  width: 58px;
+  height: 39px;
+}
+
+.large .word {
+  font-size: 29px;
+}
+
+.large .subtitle {
+  margin-top: 4px;
+  font-size: 11px;
+}

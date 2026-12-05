@@ -89,12 +89,6 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
     formState: { errors },
   } = useForm<AcceptOfferFormValues>({
     resolver: zodResolver(acceptOfferSchema),
-    defaultValues: {
-      estimatedMin: 150000,
-      estimatedMax: 300000,
-      estimatedArrivalMinutes: 15,
-      note: '',
-    },
   });
 
   const minWatch = watch('estimatedMin');
@@ -273,6 +267,7 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
         <span>{mode === 'accepted' ? 'Về Đơn của tôi' : 'Về danh sách yêu cầu'}</span>
       </Link>
 
+      <h2 className={styles.pageTitle}>Chi tiết yêu cầu cứu hộ</h2>
       <div className={styles.grid}>
         <div className={styles.leftCol}>
           <Card padding="lg">
@@ -290,7 +285,7 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
               <span className={styles.codeSub}>Mã offer: {offer.offerId}</span>
             </div>
 
-            <h2 className={styles.vehicleTitle}>{vehicleTitle}</h2>
+            <h3 className={styles.vehicleTitle}>{vehicleTitle}</h3>
 
             <div className={styles.infoList}>
               <div className={styles.infoRow}>
@@ -431,6 +426,7 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
                   <div className={styles.priceGrid}>
                     <Input
                       label="Giá từ (VNĐ)"
+                      placeholder="Ví dụ: 150000"
                       type="number"
                       min={1000}
                       step={1000}
@@ -441,6 +437,7 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
                     />
                     <Input
                       label="Giá đến (VNĐ)"
+                      placeholder="Ví dụ: 300000"
                       type="number"
                       min={1000}
                       step={1000}
@@ -460,6 +457,12 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
 
                   <Input
                     label="Thời gian dự kiến đến (phút)"
+                    placeholder="Ví dụ: 15"
+                    hint={
+                      etaLabel
+                        ? `Thời gian di chuyển dự kiến theo lộ trình: ${etaLabel}`
+                        : undefined
+                    }
                     type="number"
                     min={1}
                     max={240}

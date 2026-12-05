@@ -311,10 +311,17 @@ test.describe('Phase 06 LIVE – Two-Context Matching, Live Mapbox Route, Quotes
       await providerPage.getByRole('button', { name: 'Hoàn thành sửa chữa' }).click();
       const completeDialog = providerPage.getByRole('dialog');
       await expect(completeDialog).toBeVisible();
+      const confirmCompletion = completeDialog.getByRole('button', { name: 'Xác nhận hoàn thành' });
+      await expect(confirmCompletion).toBeDisabled();
+      for (const item of await completeDialog.getByRole('checkbox').all()) {
+        await expect(item).not.toBeChecked();
+        await item.check();
+      }
+      await expect(confirmCompletion).toBeEnabled();
       const completePromise = providerPage.waitForResponse((res) =>
         res.url().endsWith(`/api/bookings/${bookingId}/complete`),
       );
-      await completeDialog.getByRole('button', { name: 'Xác nhận hoàn thành' }).click();
+      await confirmCompletion.click();
       expect((await completePromise).status()).toBe(200);
 
       // Both reach WAITING_PAYMENT with 250,000 đ and no cancel buttons; F5 preserves state
