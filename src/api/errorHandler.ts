@@ -128,6 +128,15 @@ const KNOWN_SAFE_MESSAGES: Record<string, string> = {
     'Hồ sơ này không còn ở trạng thái chờ duyệt (có thể đã được xử lý trước đó).',
   'Rejection reason is required': 'Vui lòng nhập lý do từ chối hồ sơ.',
   'Rejection reason must not exceed 500 characters': 'Lý do từ chối không được vượt quá 500 ký tự.',
+  'Loại giấy tờ không hợp lệ': 'Loại giấy tờ xác minh không hợp lệ.',
+  'Không được lưu Signed URL có thời hạn vào hồ sơ.':
+    'Đường dẫn giấy tờ không hợp lệ (không lưu liên kết tạm). Vui lòng tải lại ảnh giấy tờ.',
+  'Giấy tờ này không sử dụng đường dẫn kho riêng tư':
+    'Giấy tờ này sử dụng đường dẫn cũ hoặc không thuộc kho bảo mật.',
+  'Bạn không có quyền sử dụng đường dẫn giấy tờ của tài khoản khác':
+    'Bạn không có quyền sử dụng đường dẫn giấy tờ của tài khoản khác.',
+  'Nội dung tệp ảnh không khớp định dạng JPG, PNG hoặc WebP.':
+    'Nội dung tệp ảnh không đúng định dạng JPG, PNG hoặc WebP hợp lệ.',
 };
 
 function sanitizeBackendMessage(raw: unknown): string | undefined {

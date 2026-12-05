@@ -26,7 +26,9 @@ function runFixtureCmd(...args: string[]): string {
   ).trim();
 }
 
-function recordUploadedMedia(items: Array<{ url: string; type: string }>) {
+function recordUploadedMedia(
+  items: Array<{ url?: string; type?: string; objectPath?: string; mediaType?: string }>,
+) {
   let existing: Array<{ bucket: string; objectPath: string; url: string; type: string }> = [];
   if (fs.existsSync(MEDIA_LOG_PATH)) {
     try {
@@ -36,16 +38,29 @@ function recordUploadedMedia(items: Array<{ url: string; type: string }>) {
     }
   }
   for (const item of items) {
+    if (item.objectPath && item.objectPath.startsWith('provider-documents/')) {
+      const objectPath = item.objectPath.slice('provider-documents/'.length);
+      if (!existing.some((e) => e.bucket === 'provider-documents' && e.objectPath === objectPath)) {
+        existing.push({
+          bucket: 'provider-documents',
+          objectPath,
+          url: item.objectPath,
+          type: item.mediaType ?? item.type ?? 'IMAGE',
+        });
+      }
+      continue;
+    }
+    const url = item.url ?? '';
     const marker = '/storage/v1/object/public/';
-    const idx = item.url.indexOf(marker);
+    const idx = url.indexOf(marker);
     if (idx !== -1) {
-      const rel = item.url.slice(idx + marker.length);
+      const rel = url.slice(idx + marker.length);
       const slash = rel.indexOf('/');
       if (slash !== -1) {
         const bucket = rel.slice(0, slash);
         const objectPath = rel.slice(slash + 1);
         if (!existing.some((e) => e.bucket === bucket && e.objectPath === objectPath)) {
-          existing.push({ bucket, objectPath, url: item.url, type: item.type });
+          existing.push({ bucket, objectPath, url, type: item.type ?? 'IMAGE' });
         }
       }
     }
@@ -134,9 +149,9 @@ test.describe('Phase 05 LIVE – Provider Profile, GPS Online/Offline & Two-Cont
 
     await page.getByLabel(/Tên cơ sở/i).fill('Tiệm Sửa Xe Minh Phát');
 
-    // Upload real verification document image via /api/media
+    // Upload real verification document image via private /api/providers/documents
     const docMediaPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/media') && res.request().method() === 'POST',
+      (res) => res.url().includes('/api/providers/documents') && res.request().method() === 'POST',
     );
     await page.locator('#provider-id-doc').setInputFiles({
       name: 'cccd-front.png',
@@ -145,7 +160,9 @@ test.describe('Phase 05 LIVE – Provider Profile, GPS Online/Offline & Two-Cont
     });
     const docRes = await docMediaPromise;
     expect(docRes.status()).toBe(200);
-    recordUploadedMedia((await docRes.json()) as Array<{ url: string; type: string }>);
+    const uploadedDoc = (await docRes.json()) as { objectPath: string; mediaType: string };
+    expect(uploadedDoc.objectPath).toMatch(/^provider-documents\//);
+    recordUploadedMedia([uploadedDoc]);
 
     // Pick location via real GPS + Mapbox reverse geocoding
     const gpsRevPromise = page.waitForResponse(

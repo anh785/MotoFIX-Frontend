@@ -22,6 +22,7 @@ import {
 } from '@/features/bookings/utils/phase08Utils';
 import { isValidCoordinate } from '@/services/mapboxGeocoding';
 import type { ProviderProfileResponse } from '@/types/provider';
+import { getAdminProviderDocumentSignedUrlApi } from '../api/adminApi';
 import { useApproveProviderMutation, useRejectProviderMutation } from '../hooks/useAdminProviders';
 import {
   REJECT_REASON_MAX_LENGTH,
@@ -56,6 +57,11 @@ export function ProviderReviewModal({
   const [actionError, setActionError] = useState<string | null>(null);
   const [zoomedDoc, setZoomedDoc] = useState<{ title: string; url: string } | null>(null);
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
+  const [signedUrls, setSignedUrls] = useState<{
+    idDocumentUrl?: string;
+    businessLicenseUrl?: string;
+  }>({});
+  const [loadingDocs, setLoadingDocs] = useState<{ id?: boolean; license?: boolean }>({});
 
   const {
     register,
@@ -76,6 +82,9 @@ export function ProviderReviewModal({
       setRejectModalOpen(false);
       setActionError(null);
       setZoomedDoc(null);
+      setSignedUrls({});
+      setLoadingDocs({});
+      setBrokenUrls({});
       resetRejectForm({ reason: '' });
       return;
     }
@@ -83,8 +92,46 @@ export function ProviderReviewModal({
     setConfirmApproveOpen(false);
     setRejectModalOpen(false);
     setZoomedDoc(null);
+    setSignedUrls({});
+    setBrokenUrls({});
     resetRejectForm({ reason: '' });
   }, [open, provider?.id, resetRejectForm]);
+
+  useEffect(() => {
+    if (!open || !provider) return;
+    const controller = new AbortController();
+
+    const fetchSigned = async (kind: 'id' | 'license', rawPath: string | null | undefined) => {
+      if (!rawPath || !rawPath.startsWith('provider-documents/')) return;
+      setLoadingDocs((prev) => ({ ...prev, [kind]: true }));
+      try {
+        const res = await getAdminProviderDocumentSignedUrlApi(
+          provider.id,
+          kind === 'id' ? 'id-document' : 'business-license',
+          controller.signal,
+        );
+        if (!controller.signal.aborted && res?.url) {
+          setSignedUrls((prev) => ({
+            ...prev,
+            [kind === 'id' ? 'idDocumentUrl' : 'businessLicenseUrl']: res.url,
+          }));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setBrokenUrls((prev) => ({ ...prev, [rawPath]: true }));
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingDocs((prev) => ({ ...prev, [kind]: false }));
+        }
+      }
+    };
+
+    void fetchSigned('id', provider.idDocumentUrl);
+    void fetchSigned('license', provider.businessLicenseUrl);
+
+    return () => controller.abort();
+  }, [open, provider]);
 
   useEffect(() => {
     if (!open || confirmApproveOpen || rejectModalOpen || Boolean(zoomedDoc)) return;
@@ -167,6 +214,17 @@ export function ProviderReviewModal({
       actionLockRef.current = false;
     }
   };
+
+  const resolvedIdDocUrl = provider.idDocumentUrl
+    ? provider.idDocumentUrl.startsWith('provider-documents/')
+      ? signedUrls.idDocumentUrl
+      : provider.idDocumentUrl
+    : null;
+  const resolvedLicenseDocUrl = provider.businessLicenseUrl
+    ? provider.businessLicenseUrl.startsWith('provider-documents/')
+      ? signedUrls.businessLicenseUrl
+      : provider.businessLicenseUrl
+    : null;
 
   return (
     <>
@@ -307,22 +365,24 @@ export function ProviderReviewModal({
                   <div className={styles.docCard}>
                     <div className={styles.docHead}>
                       <span className={styles.docLabel}>Ảnh CCCD / CMND (Bắt buộc)</span>
-                      {provider.idDocumentUrl && !brokenUrls[provider.idDocumentUrl] && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<ZoomIn size={14} />}
-                          onClick={() =>
-                            setZoomedDoc({
-                              title: 'Ảnh CCCD / CMND',
-                              url: provider.idDocumentUrl!,
-                            })
-                          }
-                        >
-                          Phóng to ảnh
-                        </Button>
-                      )}
+                      {resolvedIdDocUrl &&
+                        !brokenUrls[provider.idDocumentUrl!] &&
+                        !brokenUrls[resolvedIdDocUrl] && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<ZoomIn size={14} />}
+                            onClick={() =>
+                              setZoomedDoc({
+                                title: 'Ảnh CCCD / CMND',
+                                url: resolvedIdDocUrl,
+                              })
+                            }
+                          >
+                            Phóng to ảnh
+                          </Button>
+                        )}
                     </div>
 
                     <div className={styles.docImgFrame}>
@@ -331,21 +391,27 @@ export function ProviderReviewModal({
                           <ImageOff size={22} />
                           <span>Không có ảnh CCCD/CMND.</span>
                         </div>
-                      ) : brokenUrls[provider.idDocumentUrl] ? (
+                      ) : loadingDocs.id ? (
+                        <div className={styles.docMissing}>
+                          <span>Đang tải ảnh bảo mật...</span>
+                        </div>
+                      ) : !resolvedIdDocUrl ||
+                        brokenUrls[provider.idDocumentUrl] ||
+                        brokenUrls[resolvedIdDocUrl] ? (
                         <div className={styles.docMissing}>
                           <ImageOff size={22} />
                           <span>Không thể tải ảnh CCCD/CMND. Kiểm tra đường dẫn tệp.</span>
                         </div>
                       ) : (
                         <img
-                          src={provider.idDocumentUrl}
+                          src={resolvedIdDocUrl}
                           alt={`CCCD/CMND của ${provider.businessName || 'thợ'}`}
                           className={styles.docImg}
                           onError={() => markBroken(provider.idDocumentUrl!)}
                           onClick={() =>
                             setZoomedDoc({
                               title: 'Ảnh CCCD / CMND',
-                              url: provider.idDocumentUrl!,
+                              url: resolvedIdDocUrl,
                             })
                           }
                         />
@@ -356,22 +422,24 @@ export function ProviderReviewModal({
                   <div className={styles.docCard}>
                     <div className={styles.docHead}>
                       <span className={styles.docLabel}>Giấy phép kinh doanh (Tùy chọn)</span>
-                      {provider.businessLicenseUrl && !brokenUrls[provider.businessLicenseUrl] && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<ZoomIn size={14} />}
-                          onClick={() =>
-                            setZoomedDoc({
-                              title: 'Giấy phép kinh doanh',
-                              url: provider.businessLicenseUrl!,
-                            })
-                          }
-                        >
-                          Phóng to ảnh
-                        </Button>
-                      )}
+                      {resolvedLicenseDocUrl &&
+                        !brokenUrls[provider.businessLicenseUrl!] &&
+                        !brokenUrls[resolvedLicenseDocUrl] && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<ZoomIn size={14} />}
+                            onClick={() =>
+                              setZoomedDoc({
+                                title: 'Giấy phép kinh doanh',
+                                url: resolvedLicenseDocUrl,
+                              })
+                            }
+                          >
+                            Phóng to ảnh
+                          </Button>
+                        )}
                     </div>
 
                     <div className={styles.docImgFrame}>
@@ -380,21 +448,27 @@ export function ProviderReviewModal({
                           <FileWarning size={20} />
                           <span>Thợ không cung cấp giấy phép kinh doanh.</span>
                         </div>
-                      ) : brokenUrls[provider.businessLicenseUrl] ? (
+                      ) : loadingDocs.license ? (
+                        <div className={styles.docMissing}>
+                          <span>Đang tải ảnh bảo mật...</span>
+                        </div>
+                      ) : !resolvedLicenseDocUrl ||
+                        brokenUrls[provider.businessLicenseUrl] ||
+                        brokenUrls[resolvedLicenseDocUrl] ? (
                         <div className={styles.docMissing}>
                           <ImageOff size={22} />
                           <span>Không thể tải ảnh giấy phép kinh doanh.</span>
                         </div>
                       ) : (
                         <img
-                          src={provider.businessLicenseUrl}
+                          src={resolvedLicenseDocUrl}
                           alt={`Giấy phép kinh doanh của ${provider.businessName || 'thợ'}`}
                           className={styles.docImg}
                           onError={() => markBroken(provider.businessLicenseUrl!)}
                           onClick={() =>
                             setZoomedDoc({
                               title: 'Giấy phép kinh doanh',
-                              url: provider.businessLicenseUrl!,
+                              url: resolvedLicenseDocUrl,
                             })
                           }
                         />

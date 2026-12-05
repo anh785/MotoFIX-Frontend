@@ -683,6 +683,9 @@ public class FixtureTool {
         for (String objectPath : objectPaths) {
             if (objectPath == null || objectPath.isBlank()) continue;
             String cleanPath = objectPath.startsWith("/") ? objectPath.substring(1) : objectPath;
+            if (cleanPath.startsWith(bucket + "/")) {
+                cleanPath = cleanPath.substring(bucket.length() + 1);
+            }
             String target = base + "/storage/v1/object/" + bucket + "/" + cleanPath;
             HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(target))
@@ -994,7 +997,7 @@ public class FixtureTool {
     private static void findPendingPage(Connection conn, String providerId, int pageSize) throws Exception {
         int index = 0;
         try (PreparedStatement ps = conn.prepareStatement(
-            "SELECT id::text FROM provider_profile WHERE approval_status = 'PENDING'"
+            "SELECT id::text FROM provider_profile WHERE approval_status = 'PENDING' ORDER BY updated_at DESC, id DESC"
         ); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 if (providerId.equalsIgnoreCase(rs.getString(1))) {

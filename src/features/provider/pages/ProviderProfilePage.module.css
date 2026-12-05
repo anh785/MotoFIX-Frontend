@@ -159,6 +159,12 @@
   font-size: 12.5px;
   font-weight: 700;
   color: var(--primary);
+  background: transparent;
+  border: none;
+  padding: 0;
+  width: fit-content;
+  text-align: left;
+  cursor: pointer;
 }
 
 .docPreviewLink:hover {

@@ -167,3 +167,21 @@ export async function getProviderReviewsApi(
   });
   return Array.isArray(response.data) ? response.data : [];
 }
+
+export type ProviderDocumentType = 'id-document' | 'business-license';
+
+export interface SignedDocumentUrlResponse {
+  url: string;
+  expiresInSeconds: number;
+}
+
+export async function getMyProviderDocumentSignedUrlApi(
+  docType: ProviderDocumentType,
+  signal?: AbortSignal,
+): Promise<SignedDocumentUrlResponse> {
+  const response = await httpClient.get<SignedDocumentUrlResponse>(
+    `/providers/me/documents/${docType}/signed-url`,
+    { signal },
+  );
+  return response.data;
+}

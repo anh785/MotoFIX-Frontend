@@ -35,3 +35,15 @@ export async function rejectProviderApi(
   );
   return response.data;
 }
+
+export async function getAdminProviderDocumentSignedUrlApi(
+  providerId: string,
+  docType: 'id-document' | 'business-license',
+  signal?: AbortSignal,
+): Promise<{ url: string; expiresInSeconds: number }> {
+  const response = await httpClient.get<{ url: string; expiresInSeconds: number }>(
+    `/admin/providers/${providerId}/documents/${docType}/signed-url`,
+    { signal },
+  );
+  return response.data;
+}

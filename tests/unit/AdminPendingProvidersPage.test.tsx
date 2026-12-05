@@ -199,4 +199,54 @@ describe('AdminPendingProvidersPage', () => {
       expect(getSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
   });
+
+  it('fetches ephemeral signed URL when provider documents use private bucket paths', async () => {
+    const privateProvider: ProviderProfileResponse = {
+      ...buildProvider('prov-uuid-private', 'Gara Bảo Mật'),
+      idDocumentUrl: 'provider-documents/user-123/cccd.png',
+      businessLicenseUrl: 'provider-documents/user-123/gpkd.png',
+    };
+
+    vi.spyOn(adminApi, 'getPendingProvidersApi').mockResolvedValue({
+      content: [privateProvider],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true,
+    });
+
+    const signedSpy = vi
+      .spyOn(adminApi, 'getAdminProviderDocumentSignedUrlApi')
+      .mockImplementation(async (_id, docType) => ({
+        url: `https://signed.example.test/storage/v1/object/sign/provider-documents/${docType}.png?token=ephemeral`,
+        expiresInSeconds: 120,
+      }));
+
+    renderPendingPage();
+    expect(await screen.findAllByText('Gara Bảo Mật')).not.toHaveLength(0);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xem chi tiết' })[0]);
+    const detailDialog = await screen.findByRole('dialog', { name: 'Chi tiết hồ sơ xét duyệt' });
+
+    await waitFor(() => {
+      expect(signedSpy).toHaveBeenCalledWith(
+        'prov-uuid-private',
+        'id-document',
+        expect.any(AbortSignal),
+      );
+      expect(signedSpy).toHaveBeenCalledWith(
+        'prov-uuid-private',
+        'business-license',
+        expect.any(AbortSignal),
+      );
+    });
+
+    const idImg = await within(detailDialog).findByAltText('CCCD/CMND của Gara Bảo Mật');
+    expect(idImg).toHaveAttribute(
+      'src',
+      'https://signed.example.test/storage/v1/object/sign/provider-documents/id-document.png?token=ephemeral',
+    );
+  });
 });

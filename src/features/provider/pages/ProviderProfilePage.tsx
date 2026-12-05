@@ -23,7 +23,11 @@ import { MotoFixMap, type MapCoordinate } from '@/components/map/MotoFixMap';
 import { Badge, Button, Card, ConfirmDialog, ErrorState, Input, Skeleton } from '@/components/ui';
 import { isMapboxPermanentGeocodingEnabled } from '@/config/mapbox';
 import { useActiveBooking } from '@/features/bookings/hooks/useActiveBooking';
-import { uploadMediaApi, validateProviderDocumentFile } from '@/features/media/api/mediaApi';
+import {
+  uploadProviderDocumentApi,
+  validateProviderDocumentFile,
+} from '@/features/media/api/mediaApi';
+import { getMyProviderDocumentSignedUrlApi } from '@/features/provider/api/providerApi';
 import {
   forwardGeocode,
   isValidCoordinate,
@@ -66,9 +70,14 @@ export function ProviderProfilePage() {
   const [baseCoord, setBaseCoord] = useState<MapCoordinate | null>(null);
   const [idDocUrl, setIdDocUrl] = useState<string>('');
   const [licenseDocUrl, setLicenseDocUrl] = useState<string>('');
+  const [idDocPreviewUrl, setIdDocPreviewUrl] = useState<string | null>(null);
+  const [licenseDocPreviewUrl, setLicenseDocPreviewUrl] = useState<string | null>(null);
+  const idDocPreviewRef = useRef<string | null>(null);
+  const licenseDocPreviewRef = useRef<string | null>(null);
   const [idDocName, setIdDocName] = useState<string>('');
   const [licenseDocName, setLicenseDocName] = useState<string>('');
   const [uploadingField, setUploadingField] = useState<'id' | 'license' | null>(null);
+  const [openingDocField, setOpeningDocField] = useState<'id' | 'license' | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
 
   const [searchText, setSearchText] = useState('');
@@ -131,17 +140,24 @@ export function ProviderProfilePage() {
     setDocError(null);
     setUploadingField(kind);
     try {
-      const uploaded = await uploadMediaApi([file]);
-      const url = uploaded[0]?.url;
-      if (!url) {
+      const uploaded = await uploadProviderDocumentApi(file);
+      const objectPath = uploaded.objectPath;
+      if (!objectPath) {
         setDocError('Không nhận được đường dẫn tệp tải lên từ máy chủ.');
         return;
       }
+      const nextPreviewUrl = URL.createObjectURL(file);
       if (kind === 'id') {
-        setIdDocUrl(url);
+        if (idDocPreviewRef.current) URL.revokeObjectURL(idDocPreviewRef.current);
+        idDocPreviewRef.current = nextPreviewUrl;
+        setIdDocPreviewUrl(nextPreviewUrl);
+        setIdDocUrl(objectPath);
         setIdDocName(file.name);
       } else {
-        setLicenseDocUrl(url);
+        if (licenseDocPreviewRef.current) URL.revokeObjectURL(licenseDocPreviewRef.current);
+        licenseDocPreviewRef.current = nextPreviewUrl;
+        setLicenseDocPreviewUrl(nextPreviewUrl);
+        setLicenseDocUrl(objectPath);
         setLicenseDocName(file.name);
       }
       toast.success(
@@ -151,6 +167,49 @@ export function ProviderProfilePage() {
       setDocError(normalizeApiError(err).message);
     } finally {
       setUploadingField(null);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (idDocPreviewRef.current) URL.revokeObjectURL(idDocPreviewRef.current);
+      if (licenseDocPreviewRef.current) URL.revokeObjectURL(licenseDocPreviewRef.current);
+    };
+  }, []);
+
+  const handleViewDoc = async (kind: 'id' | 'license') => {
+    const localPreview = kind === 'id' ? idDocPreviewUrl : licenseDocPreviewUrl;
+    if (localPreview) {
+      window.open(localPreview, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const storedPath = (kind === 'id' ? idDocUrl : licenseDocUrl).trim();
+    if (!storedPath) return;
+
+    if (storedPath.startsWith('http://') || storedPath.startsWith('https://')) {
+      window.open(storedPath, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    if (!storedPath.startsWith('provider-documents/')) {
+      setDocError('Giấy tờ này sử dụng định dạng đường dẫn cũ, vui lòng tải lại ảnh mới.');
+      return;
+    }
+
+    setDocError(null);
+    setOpeningDocField(kind);
+    try {
+      const { url } = await getMyProviderDocumentSignedUrlApi(
+        kind === 'id' ? 'id-document' : 'business-license',
+      );
+      if (url) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      setDocError(normalizeApiError(err).message);
+    } finally {
+      setOpeningDocField(null);
     }
   };
 
@@ -418,14 +477,14 @@ export function ProviderProfilePage() {
                     Định dạng JPG, JPEG, PNG hoặc WebP · Tối đa 5 MB
                   </span>
                   {idDocUrl && (
-                    <a
-                      href={idDocUrl}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      type="button"
                       className={styles.docPreviewLink}
+                      disabled={openingDocField === 'id'}
+                      onClick={() => void handleViewDoc('id')}
                     >
-                      Xem ảnh giấy tờ đã tải
-                    </a>
+                      {openingDocField === 'id' ? 'Đang mở ảnh...' : 'Xem ảnh giấy tờ đã tải'}
+                    </button>
                   )}
                 </div>
 
@@ -462,6 +521,16 @@ export function ProviderProfilePage() {
                   <span className={styles.uploadHint}>
                     Tùy chọn · Ảnh JPG, PNG hoặc WebP tối đa 5 MB
                   </span>
+                  {licenseDocUrl && (
+                    <button
+                      type="button"
+                      className={styles.docPreviewLink}
+                      disabled={openingDocField === 'license'}
+                      onClick={() => void handleViewDoc('license')}
+                    >
+                      {openingDocField === 'license' ? 'Đang mở ảnh...' : 'Xem ảnh GPKD đã tải'}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

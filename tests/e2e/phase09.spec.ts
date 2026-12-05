@@ -27,10 +27,18 @@ function runFixtureCmd(...args: string[]): string {
   ).trim();
 }
 
-function recordUploadedMedia(items: Array<{ url?: string; type?: string }>): void {
-  const valid = items.filter((it) =>
-    Boolean(it.url && it.url.includes('/storage/v1/object/public/')),
-  );
+function recordUploadedMedia(
+  items: Array<{ url?: string; type?: string; objectPath?: string; mediaType?: string }>,
+): void {
+  const valid = items
+    .map((it) => ({
+      url: it.objectPath ?? it.url ?? '',
+      type: it.mediaType ?? it.type ?? 'IMAGE',
+    }))
+    .filter(
+      (it) =>
+        it.url.includes('/storage/v1/object/public/') || it.url.startsWith('provider-documents/'),
+    );
   if (valid.length === 0) return;
   console.log(`E2E_UPLOADED_MEDIA_URLS= ${JSON.stringify(valid)}`);
   try {
@@ -156,7 +164,8 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
       await customerPage.getByLabel(/Tên cơ sở/i).fill('Tiệm Sửa Xe Phase09');
 
       const docUploadPromise = customerPage.waitForResponse(
-        (res) => res.url().includes('/api/media') && res.request().method() === 'POST',
+        (res) =>
+          res.url().includes('/api/providers/documents') && res.request().method() === 'POST',
       );
       await customerPage.locator('#provider-id-doc').setInputFiles({
         name: 'cccd-phase09.png',
@@ -165,7 +174,12 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
       });
       const docUploadRes = await docUploadPromise;
       expect(docUploadRes.status()).toBe(200);
-      recordUploadedMedia((await docUploadRes.json()) as Array<{ url: string; type: string }>);
+      const uploadedDoc = (await docUploadRes.json()) as {
+        objectPath: string;
+        mediaType: string;
+      };
+      expect(uploadedDoc.objectPath).toMatch(/^provider-documents\//);
+      recordUploadedMedia([uploadedDoc]);
 
       const revPromise = customerPage.waitForResponse(
         (res) =>
@@ -216,6 +230,7 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
       await expect(adminPage).toHaveURL(/\/admin\/providers/);
 
       const targetPage = await findPendingUiPageForProvider(adminToken, createdProfile.id);
+      expect(targetPage).toBe(0);
       if (targetPage > 0) {
         await adminPage.goto(`/admin/providers?page=${targetPage}`);
       }
@@ -227,7 +242,54 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
         fullPage: false,
       });
 
+      const signedDocPromise = adminPage.waitForResponse(
+        (res) =>
+          res
+            .url()
+            .includes(
+              `/api/admin/providers/${createdProfile.id}/documents/id-document/signed-url`,
+            ) && res.request().method() === 'GET',
+      );
       await row.getByRole('button', { name: 'Xem chi tiết' }).click();
+      const signedDocRes = await signedDocPromise;
+      expect(signedDocRes.status()).toBe(200);
+      const signedDocBody = (await signedDocRes.json()) as {
+        url: string;
+        expiresInSeconds: number;
+      };
+      expect(signedDocBody.url).toContain('token=');
+      expect(signedDocBody.expiresInSeconds).toBeGreaterThan(0);
+
+      // Verify private bucket security: unauth=401, customer=403, direct public URL=400
+      const customerRegToken = await loginApiForToken('http://localhost:8080', regEmail);
+      const unauthAdminSigned = await fetch(
+        `http://localhost:8080/api/admin/providers/${createdProfile.id}/documents/id-document/signed-url`,
+      );
+      expect(unauthAdminSigned.status).toBe(401);
+
+      const custAdminSigned = await fetch(
+        `http://localhost:8080/api/admin/providers/${createdProfile.id}/documents/id-document/signed-url`,
+        { headers: { Authorization: `Bearer ${customerRegToken}` } },
+      );
+      expect(custAdminSigned.status).toBe(403);
+
+      const unauthMySigned = await fetch(
+        'http://localhost:8080/api/providers/me/documents/id-document/signed-url',
+      );
+      expect(unauthMySigned.status).toBe(401);
+
+      const ownerMySigned = await fetch(
+        'http://localhost:8080/api/providers/me/documents/id-document/signed-url',
+        { headers: { Authorization: `Bearer ${customerRegToken}` } },
+      );
+      expect(ownerMySigned.status).toBe(200);
+
+      const supabaseBase = signedDocBody.url.split('/storage/v1/')[0];
+      const publicDirectRes = await fetch(
+        `${supabaseBase}/storage/v1/object/public/${uploadedDoc.objectPath}`,
+      );
+      expect(publicDirectRes.status).toBeGreaterThanOrEqual(400);
+
       const reviewDialog = adminPage.getByRole('dialog', { name: 'Chi tiết hồ sơ xét duyệt' });
       await expect(reviewDialog).toBeVisible();
       await expect(
@@ -282,8 +344,9 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
       expect((await resubmitPromise).status()).toBe(200);
       await expect(customerPage.getByText('Đang chờ duyệt')).toBeVisible({ timeout: 15_000 });
 
-      // 5. Admin locates resubmitted profile -> approves -> Customer polls APPROVED, switches role (offline), updates GPS & goes online
+      // 5. Admin locates resubmitted profile on page 0 -> approves -> Customer polls APPROVED, switches role (offline), updates GPS & goes online
       const resubmittedPage = await findPendingUiPageForProvider(adminToken, createdProfile.id);
+      expect(resubmittedPage).toBe(0);
       if (resubmittedPage === targetPage) {
         await adminPage.getByRole('button', { name: 'Làm mới dữ liệu' }).click();
       } else {
@@ -489,8 +552,9 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
         rejModal.getByText('Lý do từ chối không được vượt quá 500 ký tự.'),
       ).toBeVisible();
 
-      // 500 chars passes Frontend RejectProviderRequest validation; Backend currently rejects >255 chars at DB varchar(255) with 500 -> UI recovers cleanly
-      await reasonInput.fill('y'.repeat(500));
+      // 500 chars passes both Frontend RejectProviderRequest validation and Backend VARCHAR(500) -> succeeds 200
+      const reason500 = 'y'.repeat(500);
+      await reasonInput.fill(reason500);
       await expect(rejModal.getByText('500/500 ký tự')).toBeVisible();
       await expect(rejModal.getByText('Lý do từ chối không được vượt quá 500 ký tự.')).toHaveCount(
         0,
@@ -499,18 +563,15 @@ test.describe('Phase 09 LIVE – Admin Provider Moderation & Permissions E2E', (
         res.url().includes(`/providers/${fixture1Id}/reject`),
       );
       await rejModal.getByRole('button', { name: 'Xác nhận từ chối' }).click();
-      expect((await rej500Promise).status()).toBe(500);
-      await expect(reviewModal.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-
-      // Re-open reject modal with 255 chars (max column length currently persisted in DB) -> succeeds 200
-      await reviewModal.getByRole('button', { name: 'Từ chối hồ sơ' }).click();
-      const rejModalRetry = admin1Page.getByRole('dialog', { name: 'Từ chối hồ sơ thợ sửa xe' });
-      await rejModalRetry.getByLabel(/Lý do từ chối/i).fill('y'.repeat(255));
-      const rej255Promise = admin1Page.waitForResponse((res) =>
-        res.url().includes(`/providers/${fixture1Id}/reject`),
-      );
-      await rejModalRetry.getByRole('button', { name: 'Xác nhận từ chối' }).click();
-      expect((await rej255Promise).status()).toBe(200);
+      const rej500Res = await rej500Promise;
+      expect(rej500Res.status()).toBe(200);
+      const rej500Body = (await rej500Res.json()) as {
+        approvalStatus: string;
+        rejectionReason: string;
+      };
+      expect(rej500Body.approvalStatus).toBe('REJECTED');
+      expect(rej500Body.rejectionReason).toBe(reason500);
+      await expect(admin1Page.getByText(/Đã từ chối hồ sơ/i)).toBeVisible({ timeout: 15_000 });
 
       // Scoped UI empty-state verification (unrouted cleanly right after)
       await admin1Page.route('**/api/admin/providers/pending*', async (route) => {

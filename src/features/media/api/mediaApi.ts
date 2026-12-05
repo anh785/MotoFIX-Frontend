@@ -158,3 +158,30 @@ export async function uploadMediaApi(
 
   return response.data;
 }
+
+export interface UploadProviderDocumentResponse {
+  objectPath: string;
+  mediaType: string;
+}
+
+export async function uploadProviderDocumentApi(
+  file: File,
+  signal?: AbortSignal,
+): Promise<UploadProviderDocumentResponse> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await httpClient.post<UploadProviderDocumentResponse>(
+    '/providers/documents',
+    formData,
+    {
+      signal,
+      timeout: 60_000,
+      headers: {
+        'Content-Type': undefined,
+      },
+    },
+  );
+
+  return response.data;
+}
