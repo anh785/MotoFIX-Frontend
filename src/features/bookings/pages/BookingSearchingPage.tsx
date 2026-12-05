@@ -102,9 +102,7 @@ export function BookingSearchingPage({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const sheetRef = useRef<HTMLElement>(null);
-  const sheetDrag = useRef<{ id: number; y: number; height: number; layoutHeight: number } | null>(
-    null,
-  );
+  const sheetDrag = useRef<{ id: number; y: number; height: number } | null>(null);
   const draggedSheet = useRef(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<BookingOfferSummary | null>(null);
@@ -154,15 +152,13 @@ export function BookingSearchingPage({
   const startSheetDrag = (event: PointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     const sheet = sheetRef.current;
-    const layout = sheet?.parentElement;
-    if (!sheet || !layout) return;
+    if (!sheet) return;
 
     draggedSheet.current = false;
     sheetDrag.current = {
       id: event.pointerId,
       y: event.clientY,
       height: sheet.getBoundingClientRect().height,
-      layoutHeight: layout.getBoundingClientRect().height,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -173,9 +169,7 @@ export function BookingSearchingPage({
     const delta = drag.y - event.clientY;
     if (!draggedSheet.current && Math.abs(delta) < 6) return;
     draggedSheet.current = true;
-    setDragHeight(
-      Math.min(drag.layoutHeight * 0.8, Math.max(drag.layoutHeight * 0.48, drag.height + delta)),
-    );
+    setDragHeight(Math.max(0, drag.height + delta));
   };
 
   const endSheetDrag = (event: PointerEvent<HTMLButtonElement>) => {

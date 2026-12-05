@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useMatch } from 'react-router-dom';
+import providerFavicon from '@/assets/images/logo-mark-blue.png';
 import { PageLoading } from '@/components/ui';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { GuestRoute } from './guards/GuestRoute';
@@ -128,6 +129,25 @@ const NotFoundPage = lazy(() =>
 );
 
 export function AppRoutes() {
+  const isProviderPage = useMatch('/provider/*') !== null;
+
+  useEffect(() => {
+    if (!isProviderPage) return;
+
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const defaultIcon = icon?.href;
+    const defaultColor = themeColor?.content;
+
+    if (icon) icon.href = providerFavicon;
+    if (themeColor) themeColor.content = '#1976D2';
+
+    return () => {
+      if (icon && defaultIcon) icon.href = defaultIcon;
+      if (themeColor && defaultColor) themeColor.content = defaultColor;
+    };
+  }, [isProviderPage]);
+
   return (
     <Suspense fallback={<PageLoading message="Đang tải trang..." />}>
       <Routes>
