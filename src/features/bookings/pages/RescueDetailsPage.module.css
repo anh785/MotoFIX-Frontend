@@ -224,28 +224,21 @@
 .mediaThumb {
   width: 52px;
   height: 52px;
+  padding: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
   background-color: var(--gray);
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  cursor: pointer;
 }
 
 .mediaThumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.videoBadge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  color: var(--primary);
-  font-size: 9px;
-  font-weight: 800;
 }
 
 .mediaMeta {

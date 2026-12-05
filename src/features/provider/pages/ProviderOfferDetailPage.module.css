@@ -120,29 +120,6 @@
   margin-bottom: 10px;
 }
 
-.mediaGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-  gap: 10px;
-}
-
-.mediaTile {
-  display: block;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background-color: var(--gray);
-  aspect-ratio: 4 / 3;
-}
-
-.mediaTile img,
-.mediaTile video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .mediaEmpty {
   display: inline-flex;
   align-items: center;

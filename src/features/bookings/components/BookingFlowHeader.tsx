@@ -7,9 +7,9 @@ import {
 } from '@/features/bookings/utils/phase08Utils';
 import { BOOKING_STATUS_META, getBookingFlowStepIndex, type ActiveBooking } from '@/types/booking';
 import { useBookingOffers } from '@/features/bookings/hooks/useBookingFlow';
+import { MediaGallery } from '@/features/media/components/MediaLightbox';
 import type { PublicProviderProfileResponse } from '@/types/provider';
 import { cn } from '@/utils/cn';
-import { toSafeHttpUrl } from '@/utils/safeUrl';
 import { RescueRequestDialog } from './RescueRequestDialog';
 import styles from './BookingFlowHeader.module.css';
 
@@ -152,33 +152,7 @@ export function BookingFlowHeader({ booking, role, providerProfile }: BookingFlo
                 <span className={styles.mediaTitle}>
                   Ảnh / video đính kèm ({booking.media.length})
                 </span>
-                <div className={styles.mediaGrid}>
-                  {booking.media.map((m, idx) => {
-                    const safeUrl = toSafeHttpUrl(m.url);
-                    if (!safeUrl) return null;
-                    return m.type === 'IMAGE' ? (
-                      <a
-                        key={`${safeUrl}-${idx}`}
-                        href={safeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.mediaThumb}
-                      >
-                        <img src={safeUrl} alt={`Ảnh sự cố ${idx + 1}`} loading="lazy" />
-                      </a>
-                    ) : (
-                      <a
-                        key={`${safeUrl}-${idx}`}
-                        href={safeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.videoLink}
-                      >
-                        Xem video {idx + 1}
-                      </a>
-                    );
-                  })}
-                </div>
+                <MediaGallery items={booking.media} />
               </div>
             )}
 

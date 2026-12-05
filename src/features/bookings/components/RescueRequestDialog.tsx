@@ -1,7 +1,7 @@
 import { Star } from 'lucide-react';
 import { Avatar, Button, Modal } from '@/components/ui';
+import { MediaGallery } from '@/features/media/components/MediaLightbox';
 import type { ActiveBooking } from '@/types/booking';
-import { toSafeHttpUrl } from '@/utils/safeUrl';
 import { formatBackendDateTime, formatShortBookingCode } from '../utils/phase08Utils';
 import styles from './RescueRequestDialog.module.css';
 
@@ -59,10 +59,7 @@ export function RescueRequestDialog({
     ['Mô tả sự cố', booking.problemDescription],
     ['Vị trí cứu hộ', booking.address || `${booking.latitude}, ${booking.longitude}`],
   ];
-  const media = (booking.media ?? []).flatMap((item) => {
-    const url = toSafeHttpUrl(item.url);
-    return url ? [{ url, type: item.type }] : [];
-  });
+  const media = booking.media ?? [];
 
   return (
     <Modal
@@ -85,17 +82,7 @@ export function RescueRequestDialog({
       {media.length > 0 && (
         <section className={styles.section}>
           <h3>Ảnh / video đính kèm</h3>
-          <div className={styles.media}>
-            {media.map(({ url, type }, index) => (
-              <a key={`${url}-${index}`} href={url} target="_blank" rel="noopener noreferrer">
-                {type === 'IMAGE' ? (
-                  <img src={url} alt={`Ảnh sự cố ${index + 1}`} loading="lazy" />
-                ) : (
-                  `Xem video ${index + 1}`
-                )}
-              </a>
-            ))}
-          </div>
+          <MediaGallery items={media} />
         </section>
       )}
 

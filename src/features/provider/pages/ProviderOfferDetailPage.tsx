@@ -31,7 +31,7 @@ import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { isValidCoordinate } from '@/services/mapboxGeocoding';
 import { useAuthStore } from '@/stores/authStore';
 import { resolveActiveRole } from '@/utils/roles';
-import { toSafeHttpUrl } from '@/utils/safeUrl';
+import { MediaGallery } from '@/features/media/components/MediaLightbox';
 import { getAcceptedOfferDetailApi } from '../api/providerApi';
 import {
   useAcceptedOfferDetail,
@@ -348,23 +348,7 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
                 <span>Khách hàng chưa đính kèm ảnh hoặc video cho yêu cầu này.</span>
               </p>
             ) : (
-              <div className={styles.mediaGrid}>
-                {mediaList.map((item, idx) => {
-                  const safeUrl = toSafeHttpUrl(item.url);
-                  if (!safeUrl) return null;
-                  return (
-                    <div key={`${safeUrl}-${idx}`} className={styles.mediaTile}>
-                      {item.type === 'VIDEO' ? (
-                        <video src={safeUrl} controls preload="metadata" />
-                      ) : (
-                        <a href={safeUrl} target="_blank" rel="noopener noreferrer">
-                          <img src={safeUrl} alt={`Hình ảnh sự cố ${idx + 1}`} loading="lazy" />
-                        </a>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <MediaGallery items={mediaList} />
             )}
           </Card>
         </div>

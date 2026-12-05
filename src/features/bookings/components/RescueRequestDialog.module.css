@@ -64,30 +64,3 @@
 .rating svg {
   flex: none;
 }
-
-.media {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.media a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--primary-dark);
-  padding-inline: 8px;
-}
-
-.media a:has(img) {
-  padding: 0;
-}
-
-.media img {
-  width: 72px;
-  height: 72px;
-  object-fit: cover;
-}

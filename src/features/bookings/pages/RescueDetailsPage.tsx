@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Film, ImagePlus, MapPin, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { AlertCircle, ImagePlus, MapPin, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
@@ -26,6 +26,7 @@ import {
   uploadMediaApi,
   validateBookingMediaFile,
 } from '@/features/media/api/mediaApi';
+import { MediaLightbox, MediaThumbnail } from '@/features/media/components/MediaLightbox';
 import { useVehicles } from '@/features/vehicles/hooks/useVehicles';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import { useAuthStore } from '@/stores/authStore';
@@ -68,8 +69,16 @@ export function RescueDetailsPage() {
   const submitLockRef = useRef(false);
 
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'uploading' | 'creating'>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const previewIndex = mediaItems.findIndex((item) => item.id === previewId);
+  const previews = mediaItems.map((item) => ({
+    url: item.previewUrl,
+    type: item.mediaType,
+    label: item.file.name,
+    localPreview: true,
+  }));
 
   const {
     register,
@@ -483,18 +492,16 @@ export function RescueDetailsPage() {
 
               {mediaItems.length > 0 && (
                 <ul className={styles.mediaList}>
-                  {mediaItems.map((item) => (
+                  {mediaItems.map((item, index) => (
                     <li key={item.id} className={styles.mediaCard}>
-                      <div className={styles.mediaThumb}>
-                        {item.mediaType === 'IMAGE' && item.previewUrl ? (
-                          <img src={item.previewUrl} alt={item.file.name} />
-                        ) : (
-                          <div className={styles.videoBadge}>
-                            <Film size={18} />
-                            <span>VIDEO</span>
-                          </div>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        className={styles.mediaThumb}
+                        aria-label={`Xem trước ${item.file.name}`}
+                        onClick={() => setPreviewId(item.id)}
+                      >
+                        <MediaThumbnail item={previews[index]} index={index} />
+                      </button>
 
                       <div className={styles.mediaMeta}>
                         <strong className={styles.mediaName}>{item.file.name}</strong>
@@ -544,6 +551,14 @@ export function RescueDetailsPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {previewIndex >= 0 && (
+                <MediaLightbox
+                  items={previews}
+                  index={previewIndex}
+                  onSelect={(index) => setPreviewId(mediaItems[index].id)}
+                  onClose={() => setPreviewId(null)}
+                />
               )}
             </div>
 
