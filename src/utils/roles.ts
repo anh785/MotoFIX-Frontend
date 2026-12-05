@@ -11,6 +11,10 @@ export function normalizeRoleName(role?: string | null): UserRole | null {
   return null;
 }
 
+export function hasAdminRole(user: Pick<AuthUser, 'roles'> | null): boolean {
+  return user?.roles?.some((role) => normalizeRoleName(role) === 'ADMIN') ?? false;
+}
+
 export function extractUserRoles(user: Pick<AuthUser, 'roles' | 'currentRole'> | null): UserRole[] {
   if (!user) return [];
   const normalized = new Set<UserRole>();
@@ -21,7 +25,7 @@ export function extractUserRoles(user: Pick<AuthUser, 'roles' | 'currentRole'> |
   }
 
   const current = normalizeRoleName(user.currentRole);
-  if (current) normalized.add(current);
+  if (current && current !== 'ADMIN') normalized.add(current);
 
   return Array.from(normalized);
 }
@@ -32,7 +36,7 @@ export function resolveActiveRole(
   if (!user) return null;
   const roles = extractUserRoles(user);
 
-  // Admin accounts default to /admin when currentRole is omitted or CUSTOMER-defaulted unless explicitly switched
+  // Preserve the existing workspace role when a Customer/Provider role is active.
   if (roles.includes('ADMIN') && normalizeRoleName(user.currentRole) !== 'PROVIDER') {
     if (
       !user.currentRole ||
@@ -66,8 +70,11 @@ export function hasRoleAccess(
   if (active && allowedRoles.includes(active)) {
     return true;
   }
-  const roles = extractUserRoles(user);
-  return allowedRoles.some((role) => roles.includes(role) && role === 'ADMIN');
+  return allowedRoles.includes('ADMIN') && hasAdminRole(user);
+}
+
+export function getDefaultRouteForUser(user: Pick<AuthUser, 'roles' | 'currentRole'> | null): string {
+  return getDefaultRouteForRole(hasAdminRole(user) ? 'ADMIN' : resolveActiveRole(user));
 }
 
 export function getDefaultRouteForRole(role: UserRole | null): string {

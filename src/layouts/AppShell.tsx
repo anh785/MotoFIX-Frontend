@@ -88,8 +88,8 @@ export function AppShell({
 
   const activeNav = navItems.find((item) => isNavItemActive(location.pathname, item));
   const pageTitle = pageTitleMap?.[location.pathname] ?? activeNav?.label ?? workspaceLabel;
-  const activeRole = resolveActiveRole(profile ?? sessionUser);
-  const homePath = getDefaultRouteForRole(activeRole);
+  const workspaceRole = theme === 'admin' ? 'ADMIN' : resolveActiveRole(profile ?? sessionUser);
+  const homePath = getDefaultRouteForRole(workspaceRole);
   const accountPath = `${homePath}/account`;
   const displayName = profile?.fullName || sessionUser?.fullName || sessionUser?.email || '';
   const avatarUrl = profile?.avatarUrl ?? null;
@@ -173,7 +173,7 @@ export function AppShell({
             <Link to={accountPath} className={styles.userChip} aria-label="Mở trang tài khoản">
               <div className={styles.userMeta}>
                 <span className={styles.userName}>{displayName}</span>
-                <span className={styles.userRole}>{getRoleLabel(activeRole)}</span>
+                <span className={styles.userRole}>{getRoleLabel(workspaceRole)}</span>
               </div>
               <Avatar name={displayName} src={avatarUrl} size="md" />
             </Link>

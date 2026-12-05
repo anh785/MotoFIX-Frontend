@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GuestRoute } from '@/app/guards/GuestRoute';
@@ -108,5 +108,65 @@ describe('Route Guards', () => {
 
     expect(screen.getByText('CUSTOMER_HOME')).toBeInTheDocument();
     expect(screen.queryByText('FORBIDDEN_403')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['/', 'ADMIN_HOME'],
+    ['/login', 'ADMIN_HOME'],
+    ['/admin/providers', 'ADMIN_PROVIDERS'],
+  ])('routes a restored Admin session at %s', (path, expected) => {
+    useAuthStore.getState().setStatus('bootstrapping');
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+          <Route element={<GuestRoute />}>
+            <Route path="/login" element={<div>LOGIN_PAGE</div>} />
+          </Route>
+          <Route element={<ProtectedRoute />}>
+            <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
+              <Route path="/admin" element={<div>ADMIN_HOME</div>} />
+              <Route path="/admin/providers" element={<div>ADMIN_PROVIDERS</div>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText('LOGIN_PAGE')).not.toBeInTheDocument();
+    act(() => {
+      useAuthStore.getState().setSession('restored-token', {
+        id: 'u-admin',
+        fullName: 'Test Admin',
+        email: 'test@motofix.test',
+        roles: ['ADMIN', 'PROVIDER'],
+        currentRole: 'PROVIDER',
+        gender: null,
+      });
+    });
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it('requires ADMIN in roles when currentRole is ADMIN', () => {
+    useAuthStore.getState().setSession('tok-customer', {
+      id: 'u-customer',
+      fullName: 'Customer One',
+      email: 'customer@motofix.test',
+      roles: ['CUSTOMER'],
+      currentRole: 'ADMIN',
+      gender: null,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <Routes>
+          <Route path="/forbidden" element={<div>FORBIDDEN_403</div>} />
+          <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/admin" element={<div>ADMIN_HOME</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('FORBIDDEN_403')).toBeInTheDocument();
   });
 });

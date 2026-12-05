@@ -98,4 +98,37 @@ describe('LoginPage', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/provider', { replace: true });
     });
   });
+
+  it.each(['CUSTOMER', 'PROVIDER'])(
+    'opens /admin when an Admin logs in with currentRole %s',
+    async (currentRole) => {
+      const user = userEvent.setup();
+      vi.spyOn(sessionManager, 'performLogin').mockResolvedValueOnce({
+        accessToken: 'jwt-admin',
+        tokenType: 'Bearer',
+        user: {
+          id: 'u-admin',
+          fullName: 'Test Admin',
+          email: 'test@motofix.test',
+          roles: ['ADMIN', 'CUSTOMER', 'PROVIDER'],
+          currentRole,
+          gender: null,
+        },
+      });
+
+      render(
+        <MemoryRouter
+          initialEntries={[{ pathname: '/login', state: { from: '/admin/providers' } }]}
+        >
+          <LoginPage />
+        </MemoryRouter>,
+      );
+
+      await user.type(screen.getByLabelText(/Email/i), 'test@motofix.test');
+      await user.type(screen.getByPlaceholderText('Nhập mật khẩu'), 'test-password');
+      await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/admin', { replace: true }));
+    },
+  );
 });

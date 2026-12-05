@@ -2,19 +2,18 @@ import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
-import { resolveActiveRole } from '@/utils/roles';
+import { hasAdminRole } from '@/utils/roles';
 import { approveProviderApi, getPendingProvidersApi, rejectProviderApi } from '../api/adminApi';
 import { broadcastAdminSync, subscribeAdminSync } from '../services/adminTabSync';
 
 export function usePendingProviders(page = 0, size = 10) {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
-  const activeRole = resolveActiveRole(user);
 
   return useQuery({
     queryKey: queryKeys.admin.pendingProviders(user?.id, page, size),
     queryFn: ({ signal }) => getPendingProvidersApi(page, size, signal),
-    enabled: status === 'authenticated' && Boolean(user?.id) && activeRole === 'ADMIN',
+    enabled: status === 'authenticated' && Boolean(user?.id) && hasAdminRole(user),
     staleTime: 15_000,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,

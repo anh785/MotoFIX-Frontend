@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { PageLoading } from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
-import { getDefaultRouteForRole, resolveActiveRole } from '@/utils/roles';
+import { getDefaultRouteForUser } from '@/utils/roles';
 
 export function RootRedirect() {
   const status = useAuthStore((state) => state.status);
@@ -12,8 +12,7 @@ export function RootRedirect() {
   }
 
   if (status === 'authenticated' && user) {
-    const role = resolveActiveRole(user);
-    return <Navigate to={getDefaultRouteForRole(role)} replace />;
+    return <Navigate to={getDefaultRouteForUser(user)} replace />;
   }
 
   return <Navigate to="/login" replace />;

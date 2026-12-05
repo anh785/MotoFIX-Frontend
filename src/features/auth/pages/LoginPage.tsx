@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { BrandLogo, Button, Input, PasswordInput } from '@/components/ui';
-import { getDefaultRouteForRole, resolveActiveRole } from '@/utils/roles';
+import { getDefaultRouteForUser } from '@/utils/roles';
 import { loginSchema, type LoginFormValues } from '../schemas/loginSchema';
 import { performLogin } from '../services/sessionManager';
 import styles from './AuthPages.module.css';
@@ -40,12 +40,13 @@ export function LoginPage() {
 
     try {
       const result = await performLogin(values);
-      const role = resolveActiveRole(result.user);
-      const defaultRoute = getDefaultRouteForRole(role);
+      const defaultRoute = getDefaultRouteForUser(result.user);
       const requestedFrom = state?.from;
 
       const target =
-        requestedFrom && requestedFrom.startsWith(defaultRoute) ? requestedFrom : defaultRoute;
+        defaultRoute !== '/admin' && requestedFrom?.startsWith(defaultRoute)
+          ? requestedFrom
+          : defaultRoute;
 
       toast.success('Đăng nhập thành công');
       navigate(target, { replace: true });
