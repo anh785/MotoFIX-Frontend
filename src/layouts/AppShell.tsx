@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { LogOut } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -78,6 +78,16 @@ export function AppShell({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname]);
+
+  const handleNavItemClick = (event: MouseEvent<HTMLAnchorElement>, item: NavItem) => {
+    if (location.pathname !== item.to) return;
+    event.preventDefault();
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  };
+
   useEffect(() => {
     document.body.dataset.theme = theme;
     const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -129,6 +139,7 @@ export function AppShell({
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                onClick={(event) => handleNavItemClick(event, item)}
                 className={cn(styles.sideLink, active && styles.sideLinkActive)}
               >
                 {item.icon}
@@ -195,6 +206,7 @@ export function AppShell({
               key={item.to}
               to={item.to}
               end={item.end}
+              onClick={(event) => handleNavItemClick(event, item)}
               className={cn(styles.mobileNavLink, active && styles.mobileNavLinkActive)}
             >
               {item.icon}
