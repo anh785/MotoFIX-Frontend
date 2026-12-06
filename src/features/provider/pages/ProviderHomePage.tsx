@@ -249,7 +249,11 @@ export function ProviderHomePage() {
                 aria-label="Bật tắt nhận đơn"
                 disabled={toggleActiveMutation.isPending || (!isOnline && !isApproved)}
                 onClick={() => void handleToggleOnline()}
-                className={cn(styles.toggleSwitch, isOnline && styles.toggleSwitchOn)}
+                className={cn(
+                  styles.toggleSwitch,
+                  (isOnline || (toggleActiveMutation.isPending && toggleActiveMutation.variables === true)) &&
+                    styles.toggleSwitchOn,
+                )}
               />
             </div>
 
