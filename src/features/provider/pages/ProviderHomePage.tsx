@@ -31,6 +31,7 @@ import {
 } from '../hooks/useProviderData';
 import {
   GPS_MAX_ACCURACY_M,
+  GPS_MAX_AGE_MS,
   providerLocationService,
   useProviderGpsStore,
 } from '../services/providerLocationService';
@@ -150,9 +151,8 @@ export function ProviderHomePage() {
     try {
       await providerLocationService.syncNow({ forceFresh: true, userId });
       toast.success('Đã cập nhật vị trí GPS mới nhất');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : normalizeApiError(err).message;
-      setToggleError(msg);
+    } catch {
+      // Lỗi GPS đã được lưu vào gpsState.errorMessage để hiển thị một cảnh báo duy nhất
     }
   };
 
@@ -295,19 +295,22 @@ export function ProviderHomePage() {
               </div>
             )}
 
-            {isOnline && (gpsIsStaleOrMissing || gpsHasError) && gpsState.errorMessage && (
-              <div className={`${styles.alertBox} ${styles.alertWarn}`} role="alert">
-                <AlertCircle size={16} aria-hidden="true" />
-                <span>{gpsState.errorMessage}</span>
-              </div>
-            )}
+            {isOnline &&
+              (gpsIsStaleOrMissing || gpsHasError) &&
+              gpsState.errorMessage &&
+              gpsState.errorMessage !== toggleError && (
+                <div className={`${styles.alertBox} ${styles.alertWarn}`} role="alert">
+                  <AlertCircle size={16} aria-hidden="true" />
+                  <span>{gpsState.errorMessage}</span>
+                </div>
+              )}
 
             {isOnline && gpsState.isStale && !gpsState.errorMessage && (
               <div className={`${styles.alertBox} ${styles.alertWarn}`} role="alert">
                 <AlertCircle size={16} aria-hidden="true" />
                 <span>
-                  GPS đã quá 120 giây chưa có mẫu mới. Dù công tắc đang bật, hệ thống sẽ tạm không
-                  gửi yêu cầu mới cho tới khi GPS được cập nhật lại.
+                  GPS đã quá {GPS_MAX_AGE_MS / 1000} giây chưa có mẫu mới. Dù công tắc đang bật, hệ
+                  thống sẽ tạm không gửi yêu cầu mới cho tới khi GPS được cập nhật lại.
                 </span>
               </div>
             )}

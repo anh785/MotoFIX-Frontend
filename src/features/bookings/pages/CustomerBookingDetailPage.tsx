@@ -10,6 +10,7 @@ import { usePublicProviderProfile } from '@/features/provider/hooks/useProviderD
 import { formatVnd } from '@/features/provider/utils/offerFormat';
 import { FlowLayout } from '@/layouts/FlowLayout';
 import { isProviderSelectedStatus, type ActiveBooking, type QuoteResponse } from '@/types/booking';
+import { useRescueDraftStore } from '../stores/rescueDraftStore';
 import { BookingFlowHeader } from '../components/BookingFlowHeader';
 import { BookingTrackingPanel } from '../components/BookingTrackingPanel';
 import { QuoteCard } from '../components/QuoteCard';
@@ -176,7 +177,17 @@ export function CustomerBookingDetailPage({
                       Xem lịch sử báo giá ({quotes.length})
                     </Button>
                   )}
-                  <Button onClick={() => navigate('/customer/rescue')}>Tạo yêu cầu mới</Button>
+                  <Button
+                    onClick={() => {
+                      useRescueDraftStore.getState().prefillFromCancelledBooking(booking);
+                      const hasLocation = Boolean(
+                        useRescueDraftStore.getState().confirmedLocation,
+                      );
+                      navigate(hasLocation ? '/customer/rescue/details' : '/customer/rescue');
+                    }}
+                  >
+                    Đặt lại đơn
+                  </Button>
                   <Button variant="secondary" onClick={() => navigate('/customer/bookings')}>
                     Về Đơn của tôi
                   </Button>

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { isValidCoordinate } from '@/services/mapboxGeocoding';
+import type { ActiveBooking } from '@/types/booking';
 import type { MediaType, UploadedMedia } from '@/types/media';
 
 export interface ConfirmedRescueLocation {
@@ -11,7 +13,8 @@ export type DraftMediaStatus = 'pending' | 'uploading' | 'uploaded' | 'error';
 
 export interface DraftMediaItem {
   id: string;
-  file: File;
+  file?: File;
+  label: string;
   mediaType: MediaType;
   previewUrl: string;
   status: DraftMediaStatus;
@@ -43,6 +46,19 @@ interface RescueDraftState {
     patch: Partial<Pick<DraftMediaItem, 'status' | 'progress' | 'uploaded' | 'error'>>,
   ) => void;
   removeMediaItem: (id: string) => void;
+  prefillFromCancelledBooking: (
+    booking: Pick<
+      ActiveBooking,
+      | 'address'
+      | 'latitude'
+      | 'longitude'
+      | 'vehicleBrand'
+      | 'vehicleModel'
+      | 'vehicleLicensePlate'
+      | 'problemDescription'
+      | 'media'
+    >,
+  ) => void;
   clearDraft: () => void;
 }
 
@@ -54,7 +70,7 @@ function createDraftItemId(): string {
 }
 
 function revokePreviewUrl(url: string): void {
-  if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+  if (url && url.startsWith('blob:') && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
     try {
       URL.revokeObjectURL(url);
     } catch {
@@ -88,6 +104,7 @@ export const useRescueDraftStore = create<RescueDraftState>()((set, get) => ({
     const newItems: DraftMediaItem[] = entries.map(({ file, mediaType }) => ({
       id: createDraftItemId(),
       file,
+      label: file.name,
       mediaType,
       previewUrl:
         typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
@@ -114,6 +131,50 @@ export const useRescueDraftStore = create<RescueDraftState>()((set, get) => ({
     set((state) => ({
       mediaItems: state.mediaItems.filter((item) => item.id !== id),
     }));
+  },
+
+  prefillFromCancelledBooking: (booking) => {
+    for (const item of get().mediaItems) {
+      revokePreviewUrl(item.previewUrl);
+    }
+
+    const trimmedAddress = booking.address?.trim() ?? '';
+    const hasValidLocation =
+      Boolean(trimmedAddress) &&
+      typeof booking.latitude === 'number' &&
+      typeof booking.longitude === 'number' &&
+      isValidCoordinate(booking.latitude, booking.longitude);
+
+    const prefilledMedia: DraftMediaItem[] = (booking.media ?? [])
+      .filter((m): m is UploadedMedia => Boolean(m?.url && m?.type))
+      .map((m, idx) => ({
+        id: createDraftItemId(),
+        label:
+          m.type === 'VIDEO'
+            ? `Video đính kèm từ đơn trước (${idx + 1})`
+            : `Ảnh đính kèm từ đơn trước (${idx + 1})`,
+        mediaType: m.type,
+        previewUrl: m.url,
+        status: 'uploaded',
+        progress: 100,
+        uploaded: { url: m.url, type: m.type },
+      }));
+
+    set({
+      confirmedLocation: hasValidLocation
+        ? {
+            address: trimmedAddress,
+            latitude: booking.latitude,
+            longitude: booking.longitude,
+          }
+        : null,
+      selectedVehicleId: '',
+      vehicleBrand: booking.vehicleBrand?.trim() ?? '',
+      vehicleModel: booking.vehicleModel?.trim() ?? '',
+      vehicleLicensePlate: booking.vehicleLicensePlate?.trim() ?? '',
+      problemDescription: booking.problemDescription?.trim() ?? '',
+      mediaItems: prefilledMedia,
+    });
   },
 
   clearDraft: () => {

@@ -76,8 +76,8 @@ export function RescueDetailsPage() {
   const previews = mediaItems.map((item) => ({
     url: item.previewUrl,
     type: item.mediaType,
-    label: item.file.name,
-    localPreview: true,
+    label: item.label,
+    localPreview: Boolean(item.file),
   }));
 
   const {
@@ -193,7 +193,10 @@ export function RescueDetailsPage() {
   };
 
   const uploadBatchItems = async (itemsToUpload: DraftMediaItem[]): Promise<boolean> => {
-    const batches = splitMediaIntoBatches(itemsToUpload);
+    const uploadable = itemsToUpload.filter(
+      (item): item is DraftMediaItem & { file: File } => Boolean(item.file),
+    );
+    const batches = splitMediaIntoBatches(uploadable);
 
     for (const batch of batches) {
       for (const item of batch) {
@@ -497,16 +500,16 @@ export function RescueDetailsPage() {
                       <button
                         type="button"
                         className={styles.mediaThumb}
-                        aria-label={`Xem trước ${item.file.name}`}
+                        aria-label={`Xem trước ${item.label}`}
                         onClick={() => setPreviewId(item.id)}
                       >
                         <MediaThumbnail item={previews[index]} index={index} />
                       </button>
 
                       <div className={styles.mediaMeta}>
-                        <strong className={styles.mediaName}>{item.file.name}</strong>
+                        <strong className={styles.mediaName}>{item.label}</strong>
                         <span className={styles.mediaSub}>
-                          {formatFileSize(item.file.size)} ·{' '}
+                          {item.file ? `${formatFileSize(item.file.size)} · ` : ''}
                           {item.status === 'uploaded'
                             ? 'Đã tải lên'
                             : item.status === 'uploading'
@@ -542,7 +545,7 @@ export function RescueDetailsPage() {
                           className={styles.removeMediaBtn}
                           disabled={isBusy}
                           onClick={() => removeMediaItem(item.id)}
-                          aria-label={`Xóa tệp ${item.file.name}`}
+                          aria-label={`Xóa tệp ${item.label}`}
                           title="Xóa tệp"
                         >
                           <Trash2 size={15} />

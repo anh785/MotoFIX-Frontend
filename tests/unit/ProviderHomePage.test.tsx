@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as bookingApi from '@/features/bookings/api/bookingApi';
 import * as providerApi from '@/features/provider/api/providerApi';
 import { ProviderHomePage } from '@/features/provider/pages/ProviderHomePage';
-import { useProviderGpsStore } from '@/features/provider/services/providerLocationService';
+import {
+  providerLocationService,
+  useProviderGpsStore,
+} from '@/features/provider/services/providerLocationService';
 import { useAuthStore } from '@/stores/authStore';
 import type { IncomingOffer, ProviderProfileResponse } from '@/types/provider';
 
@@ -87,8 +90,8 @@ describe('ProviderHomePage', () => {
       tracking: true,
       syncing: false,
       health: 'stale',
-      lastSampleAtMs: Date.now() - 180_000,
-      lastSyncedAtMs: Date.now() - 180_000,
+      lastSampleAtMs: Date.now() - 360_000,
+      lastSyncedAtMs: Date.now() - 360_000,
       accuracyM: 22,
       serverStale: true,
       lastUpdatedFlag: true,
@@ -150,12 +153,52 @@ describe('ProviderHomePage', () => {
 
     renderProviderHome();
 
-    expect(await screen.findByText(/GPS đã quá 120 giây chưa có mẫu mới/i)).toBeInTheDocument();
+    expect(await screen.findByText(/GPS đã quá 300 giây chưa có mẫu mới/i)).toBeInTheDocument();
     expect(screen.getByText('Honda Vision')).toBeInTheDocument();
     expect(screen.getByText('1.4 km')).toBeInTheDocument();
     expect(screen.getByText('~5 phút')).toBeInTheDocument();
 
     expect(screen.getByText('Yamaha NVX')).toBeInTheDocument();
     expect(screen.getByText('Chờ khách chọn')).toBeInTheDocument();
+  });
+
+  it('renders only a single warning alert (no duplicate red+yellow banners) when manual GPS sync fails', async () => {
+    useProviderGpsStore.setState({
+      tracking: true,
+      syncing: false,
+      health: 'fresh',
+      lastSampleAtMs: Date.now() - 10_000,
+      lastSyncedAtMs: Date.now() - 10_000,
+      accuracyM: 20,
+      serverStale: false,
+      lastUpdatedFlag: true,
+      errorMessage: null,
+      isStale: false,
+    });
+
+    vi.spyOn(providerApi, 'getMyProviderProfileApi').mockResolvedValue(BASE_PROFILE);
+    vi.spyOn(providerApi, 'getIncomingOffersApi').mockResolvedValue([]);
+    vi.spyOn(providerApi, 'getAcceptedOffersApi').mockResolvedValue([]);
+    vi.spyOn(providerLocationService, 'syncNow').mockImplementation(async () => {
+      useProviderGpsStore.setState({
+        syncing: false,
+        health: 'fresh',
+        isStale: false,
+        errorMessage:
+          'Không thể làm mới GPS (Hết thời gian chờ tín hiệu GPS). Vị trí GPS gần nhất vẫn còn hiệu lực.',
+      });
+      throw new Error('Hết thời gian chờ tín hiệu GPS');
+    });
+
+    renderProviderHome();
+
+    const syncBtn = await screen.findByRole('button', { name: /Cập nhật GPS ngay/i });
+    fireEvent.click(syncBtn);
+
+    await waitFor(() => {
+      const alerts = screen.getAllByRole('alert');
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toHaveTextContent(/Vị trí GPS gần nhất vẫn còn hiệu lực/i);
+    });
   });
 });

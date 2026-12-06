@@ -7,11 +7,11 @@ import { broadcastProviderSync } from './providerTabSync';
 
 /**
  * Matches Backend config:
- * provider.location.max-age=120s
- * provider.location.max-accuracy-m (100 m in production, 1000 m in development)
+ * provider.location.max-age=300s
+ * provider.location.max-accuracy-m (200 m in both development and production)
  */
-export const DEFAULT_PROD_GPS_MAX_ACCURACY_M = 100;
-export const DEFAULT_DEV_GPS_MAX_ACCURACY_M = 1000;
+export const DEFAULT_PROD_GPS_MAX_ACCURACY_M = 200;
+export const DEFAULT_DEV_GPS_MAX_ACCURACY_M = 200;
 
 export function resolveGpsMaxAccuracyM(rawValue: string | undefined, isDev: boolean): number {
   const fallback = isDev ? DEFAULT_DEV_GPS_MAX_ACCURACY_M : DEFAULT_PROD_GPS_MAX_ACCURACY_M;
@@ -25,12 +25,17 @@ export function resolveGpsMaxAccuracyM(rawValue: string | undefined, isDev: bool
   return Math.round(parsed);
 }
 
-export const GPS_MAX_AGE_MS = 120_000;
+export const GPS_MAX_AGE_MS = 300_000;
 export const GPS_MAX_ACCURACY_M = resolveGpsMaxAccuracyM(
   import.meta.env.VITE_PROVIDER_LOCATION_MAX_ACCURACY_M,
   import.meta.env.DEV,
 );
 export const GPS_SYNC_INTERVAL_MS = 30_000;
+export const GPS_CURRENT_POSITION_TIMEOUT_MS = 25_000;
+export const GPS_HIGH_ACCURACY_TIMEOUT_MS = 10_000;
+export const GPS_FALLBACK_TIMEOUT_MS = 15_000;
+export const GPS_WATCH_POSITION_TIMEOUT_MS = 30_000;
+export const GPS_RETRY_DELAY_MS = 12_000;
 
 export type GpsHealthStatus = 'idle' | 'acquiring' | 'fresh' | 'stale' | 'error';
 
@@ -99,7 +104,7 @@ function normalizePosition(pos: GeolocationPosition): AcquiredGpsSample {
   const ageMs = Date.now() - rawTs;
   if (ageMs > GPS_MAX_AGE_MS - 5_000) {
     throw new ProviderGpsError(
-      'Mẫu GPS nhận được từ trình duyệt đã cũ hơn 120 giây. Vui lòng thử lấy lại vị trí mới.',
+      `Mẫu GPS nhận được từ trình duyệt đã cũ hơn ${GPS_MAX_AGE_MS / 1000} giây. Vui lòng thử lấy lại vị trí mới.`,
     );
   }
 
@@ -123,11 +128,11 @@ function normalizePosition(pos: GeolocationPosition): AcquiredGpsSample {
 
 function mapGeolocationError(err: GeolocationPositionError): ProviderGpsError {
   switch (err.code) {
-    case err.PERMISSION_DENIED:
+    case 1:
       return new ProviderGpsError(
         'Bạn đã từ chối quyền vị trí (GPS). Hãy cấp quyền vị trí trong trình duyệt để bật nhận đơn.',
       );
-    case err.TIMEOUT:
+    case 3:
       return new ProviderGpsError(
         'Hết thời gian chờ tín hiệu GPS. Vui lòng kiểm tra kết nối và thử lại.',
       );
@@ -139,8 +144,9 @@ function mapGeolocationError(err: GeolocationPositionError): ProviderGpsError {
 class ProviderLocationCoordinator {
   private trackingUserId: string | null = null;
   private watchId: number | null = null;
-  private syncTimerId: ReturnType<typeof setInterval> | null = null;
+  private syncTimerId: ReturnType<typeof setTimeout> | null = null;
   private staleCheckTimerId: ReturnType<typeof setInterval> | null = null;
+  private retryTimerId: ReturnType<typeof setTimeout> | null = null;
   private latestSample: AcquiredGpsSample | null = null;
   private inFlightSync: Promise<AcquiredGpsSample> | null = null;
   private networkListenersBound = false;
@@ -148,11 +154,7 @@ class ProviderLocationCoordinator {
   private leaderAbortController: AbortController | null = null;
   private leaderReleaseFn: (() => void) | null = null;
 
-  acquireFreshPosition(): Promise<AcquiredGpsSample> {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      return Promise.reject(new ProviderGpsError('Trình duyệt của bạn không hỗ trợ định vị GPS.'));
-    }
-
+  private requestCurrentPosition(options: PositionOptions): Promise<AcquiredGpsSample> {
     return new Promise<AcquiredGpsSample>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -165,15 +167,119 @@ class ProviderLocationCoordinator {
           }
         },
         (geoErr) => {
-          reject(mapGeolocationError(geoErr));
+          reject(geoErr);
         },
-        {
-          enableHighAccuracy: true,
-          timeout: 12_000,
-          maximumAge: 0,
-        },
+        options,
       );
     });
+  }
+
+  async acquireFreshPosition(): Promise<AcquiredGpsSample> {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      throw new ProviderGpsError('Trình duyệt của bạn không hỗ trợ định vị GPS.');
+    }
+
+    try {
+      return await this.requestCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: GPS_HIGH_ACCURACY_TIMEOUT_MS,
+        maximumAge: 5_000,
+      });
+    } catch (err) {
+      if (err instanceof ProviderGpsError) {
+        throw err;
+      }
+
+      const geoErr = err as GeolocationPositionError | undefined;
+      const canFallback =
+        geoErr != null &&
+        typeof geoErr.code === 'number' &&
+        (geoErr.code === 2 || geoErr.code === 3);
+
+      if (!canFallback) {
+        throw geoErr && typeof geoErr.code === 'number'
+          ? mapGeolocationError(geoErr)
+          : new ProviderGpsError('Không thể xác định vị trí GPS hiện tại trên thiết bị này.');
+      }
+
+      try {
+        return await this.requestCurrentPosition({
+          enableHighAccuracy: false,
+          timeout: GPS_FALLBACK_TIMEOUT_MS,
+          maximumAge: 10_000,
+        });
+      } catch (fallbackErr) {
+        if (fallbackErr instanceof ProviderGpsError) {
+          throw fallbackErr;
+        }
+        const fbGeoErr = fallbackErr as GeolocationPositionError | undefined;
+        throw fbGeoErr && typeof fbGeoErr.code === 'number'
+          ? mapGeolocationError(fbGeoErr)
+          : new ProviderGpsError('Không thể xác định vị trí GPS hiện tại trên thiết bị này.');
+      }
+    }
+  }
+
+  private hasValidConfirmedSample(state: ProviderGpsState): boolean {
+    return (
+      state.lastSampleAtMs != null &&
+      !state.serverStale &&
+      Date.now() - state.lastSampleAtMs < GPS_MAX_AGE_MS
+    );
+  }
+
+  private clearSyncTimer(): void {
+    if (this.syncTimerId !== null) {
+      clearTimeout(this.syncTimerId);
+      this.syncTimerId = null;
+    }
+  }
+
+  private scheduleNextSync(userId: string): void {
+    this.clearSyncTimer();
+    if (!this.trackingUserId || this.trackingUserId !== userId || !this.isLeader) return;
+
+    const cur = useProviderGpsStore.getState();
+    const elapsed = cur.lastSyncedAtMs ? Date.now() - cur.lastSyncedAtMs : GPS_SYNC_INTERVAL_MS;
+    const delay = Math.max(0, GPS_SYNC_INTERVAL_MS - elapsed);
+
+    this.syncTimerId = setTimeout(() => {
+      this.syncTimerId = null;
+      if (!this.trackingUserId || this.trackingUserId !== userId || !this.isLeader) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.syncTimerId = setTimeout(() => {
+          this.syncTimerId = null;
+          this.scheduleNextSync(userId);
+        }, GPS_SYNC_INTERVAL_MS);
+        return;
+      }
+      void this.syncNow({ forceFresh: false, userId }).catch(() => {
+        // Error surfaced in store; scheduleNextSync & scheduleRetry handle follow-up
+      });
+    }, delay);
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimerId !== null) {
+      clearTimeout(this.retryTimerId);
+      this.retryTimerId = null;
+    }
+  }
+
+  private scheduleRetry(userId: string): void {
+    if (this.retryTimerId !== null) return;
+    if (!this.trackingUserId || this.trackingUserId !== userId || !this.isLeader) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    this.retryTimerId = setTimeout(() => {
+      this.retryTimerId = null;
+      if (!this.trackingUserId || this.trackingUserId !== userId || !this.isLeader) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (this.inFlightSync) return;
+      void this.syncNow({ forceFresh: false, userId }).catch(() => {
+        // Error surfaced in store and next retry scheduled if still tracking
+      });
+    }, GPS_RETRY_DELAY_MS);
   }
 
   private evaluateStale(sampleAtMs: number | null, serverStale: boolean): boolean {
@@ -191,7 +297,7 @@ class ProviderLocationCoordinator {
         isStale: staleNow,
         health: staleNow ? 'stale' : 'fresh',
         errorMessage: staleNow
-          ? 'Dữ liệu GPS đã quá 120 giây chưa được làm mới. Bạn có thể bị tạm ngừng nhận đơn mới cho tới khi cập nhật lại GPS.'
+          ? `Dữ liệu GPS đã quá ${GPS_MAX_AGE_MS / 1000} giây chưa được làm mới. Bạn có thể bị tạm ngừng nhận đơn mới cho tới khi cập nhật lại GPS.`
           : cur.errorMessage,
       });
     }
@@ -206,7 +312,12 @@ class ProviderLocationCoordinator {
     const ageSinceSync = state.lastSyncedAtMs
       ? Date.now() - state.lastSyncedAtMs
       : Number.POSITIVE_INFINITY;
-    if (ageSinceSync >= 15_000 || state.isStale || state.health === 'error') {
+    if (
+      ageSinceSync >= 15_000 ||
+      state.isStale ||
+      state.health === 'error' ||
+      Boolean(state.errorMessage)
+    ) {
       void this.syncNow({ forceFresh: false }).catch(() => {
         // Error state already stored for UI banner
       });
@@ -215,8 +326,12 @@ class ProviderLocationCoordinator {
 
   private handleOffline = () => {
     if (!this.trackingUserId) return;
+    this.clearRetryTimer();
+    const cur = useProviderGpsStore.getState();
+    const hasValid = this.hasValidConfirmedSample(cur);
     useProviderGpsStore.setState({
-      health: 'error',
+      health: hasValid ? 'fresh' : 'error',
+      isStale: !hasValid && cur.lastSampleAtMs != null ? true : cur.isStale,
       errorMessage: 'Mất kết nối mạng. Hệ thống sẽ tự động cập nhật lại GPS khi có mạng.',
     });
   };
@@ -290,6 +405,7 @@ class ProviderLocationCoordinator {
         const syncedAtMs = Date.now();
         const isStale = this.evaluateStale(serverRecordedMs, res.stale);
 
+        this.clearRetryTimer();
         useProviderGpsStore.setState({
           syncing: false,
           health: isStale ? 'stale' : 'fresh',
@@ -319,17 +435,30 @@ class ProviderLocationCoordinator {
       } catch (err) {
         const message =
           err instanceof ProviderGpsError ? err.message : normalizeApiError(err).message;
-        const curSampleMs = useProviderGpsStore.getState().lastSampleAtMs;
-        const staleNow = curSampleMs ? Date.now() - curSampleMs >= GPS_MAX_AGE_MS : false;
+        const curState = useProviderGpsStore.getState();
+        const hasValid = this.hasValidConfirmedSample(curState);
+        const staleNow =
+          curState.lastSampleAtMs != null &&
+          (curState.serverStale || Date.now() - curState.lastSampleAtMs >= GPS_MAX_AGE_MS);
+
         useProviderGpsStore.setState({
           syncing: false,
-          health: staleNow ? 'stale' : 'error',
-          isStale: staleNow,
-          errorMessage: message,
+          health: hasValid ? 'fresh' : staleNow ? 'stale' : 'error',
+          isStale: !hasValid && staleNow,
+          errorMessage: hasValid
+            ? `Không thể làm mới GPS (${message}). Vị trí GPS gần nhất vẫn còn hiệu lực, hệ thống đang tự động thử lại.`
+            : message,
         });
+
+        if (activeUserId) {
+          this.scheduleRetry(activeUserId);
+        }
         throw err instanceof ProviderGpsError ? err : new ProviderGpsError(message);
       } finally {
         this.inFlightSync = null;
+        if (this.trackingUserId && this.isLeader) {
+          this.scheduleNextSync(this.trackingUserId);
+        }
       }
     })();
 
@@ -351,60 +480,43 @@ class ProviderLocationCoordinator {
             const sample = normalizePosition(pos);
             this.latestSample = sample;
             useProviderGpsStore.setState((prev) => ({
-              lastSampleAtMs: sample.recordedAtMs,
               accuracyM: sample.accuracyM,
               errorMessage: prev.health === 'error' ? null : prev.errorMessage,
             }));
           } catch (err) {
             if (err instanceof ProviderGpsError) {
+              const cur = useProviderGpsStore.getState();
+              const hasValid = this.hasValidConfirmedSample(cur);
               useProviderGpsStore.setState({
-                errorMessage: err.message,
+                health: hasValid ? 'fresh' : cur.isStale ? 'stale' : 'error',
+                errorMessage: hasValid
+                  ? `Không thể làm mới GPS (${err.message}). Vị trí GPS gần nhất vẫn còn hiệu lực.`
+                  : err.message,
               });
             }
           }
         },
         (geoErr) => {
           const mapped = mapGeolocationError(geoErr);
+          const cur = useProviderGpsStore.getState();
+          const hasValid = this.hasValidConfirmedSample(cur);
           useProviderGpsStore.setState({
-            health: 'error',
-            errorMessage: mapped.message,
+            health: hasValid ? 'fresh' : cur.isStale ? 'stale' : 'error',
+            errorMessage: hasValid
+              ? `Không thể làm mới GPS (${mapped.message}). Vị trí GPS gần nhất vẫn còn hiệu lực, hệ thống sẽ tự thử lại.`
+              : mapped.message,
           });
         },
         {
           enableHighAccuracy: true,
-          timeout: 15_000,
+          timeout: GPS_WATCH_POSITION_TIMEOUT_MS,
           maximumAge: 10_000,
         },
       );
     }
 
-    // Immediate sync if last sync happened > 25s ago (handles F5 restore while already active)
-    const state = useProviderGpsStore.getState();
-    const ageSinceSync = state.lastSyncedAtMs
-      ? Date.now() - state.lastSyncedAtMs
-      : Number.POSITIVE_INFINITY;
-    if (ageSinceSync >= 25_000) {
-      void this.syncNow({ forceFresh: false, userId }).catch(() => {
-        // Surfaced via store errorMessage
-      });
-    }
-
-    if (this.syncTimerId === null) {
-      this.syncTimerId = setInterval(() => {
-        if (!this.trackingUserId || !this.isLeader) return;
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        const cur = useProviderGpsStore.getState();
-        const sincePeerOrOwnSync = cur.lastSyncedAtMs
-          ? Date.now() - cur.lastSyncedAtMs
-          : Number.POSITIVE_INFINITY;
-        if (sincePeerOrOwnSync < 25_000) {
-          return;
-        }
-        void this.syncNow({ forceFresh: false, userId: this.trackingUserId }).catch(() => {
-          // Error surfaced in store
-        });
-      }, GPS_SYNC_INTERVAL_MS);
-    }
+    // Schedule immediate sync if >= 30s elapsed or never synced, then maintain exact 30s cadence after each sync
+    this.scheduleNextSync(userId);
 
     if (this.staleCheckTimerId === null) {
       this.staleCheckTimerId = setInterval(this.refreshStaleBanner, 5_000);
@@ -469,6 +581,9 @@ class ProviderLocationCoordinator {
         errorMessage: data.stale ? prev.errorMessage : null,
       };
     });
+    if (this.isLeader && this.trackingUserId) {
+      this.scheduleNextSync(this.trackingUserId);
+    }
   }
 
   stopTracking(): void {
@@ -488,14 +603,12 @@ class ProviderLocationCoordinator {
       navigator.geolocation.clearWatch(this.watchId);
     }
     this.watchId = null;
-    if (this.syncTimerId !== null) {
-      clearInterval(this.syncTimerId);
-      this.syncTimerId = null;
-    }
+    this.clearSyncTimer();
     if (this.staleCheckTimerId !== null) {
       clearInterval(this.staleCheckTimerId);
       this.staleCheckTimerId = null;
     }
+    this.clearRetryTimer();
     this.unbindGlobalListeners();
     this.trackingUserId = null;
     useProviderGpsStore.setState({ tracking: false });
