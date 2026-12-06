@@ -8,6 +8,7 @@ import {
   useCustomerBookingHistory,
   usePhase08TabSync,
 } from '@/features/bookings/hooks/useBookingFlow';
+import { formatBackendDateTime } from '@/features/bookings/utils/phase08Utils';
 import { BOOKING_STATUS_META, type BookingHistoryFilter } from '@/types/booking';
 import { cn } from '@/utils/cn';
 import styles from './CustomerBookingsPage.module.css';
@@ -186,7 +187,7 @@ export function CustomerBookingsPage() {
 
             <p className={styles.currentCode}>
               Mã đơn: {activeBooking.id} ·{' '}
-              {new Date(activeBooking.createdAt).toLocaleString('vi-VN')}
+              {formatBackendDateTime(activeBooking.createdAt)}
             </p>
 
             <div className={styles.currentDetails}>

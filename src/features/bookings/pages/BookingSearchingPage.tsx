@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
 import { Avatar, Badge, Button, ConfirmDialog, Modal, Skeleton } from '@/components/ui';
+import { parseBackendDateTime } from '@/features/provider/utils/offerFormat';
 import {
   useBookingOffers,
   useCancelBookingMutation,
@@ -126,7 +127,7 @@ export function BookingSearchingPage({
   }, [isSearching]);
 
   const nextSearchAvailableMs = booking?.nextSearchAvailableAt
-    ? new Date(booking.nextSearchAvailableAt).getTime()
+    ? parseBackendDateTime(booking.nextSearchAvailableAt)
     : null;
   const remainingWaitSec =
     nextSearchAvailableMs != null && Number.isFinite(nextSearchAvailableMs)
