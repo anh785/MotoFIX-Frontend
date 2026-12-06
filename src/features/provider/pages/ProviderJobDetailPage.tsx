@@ -760,13 +760,6 @@ export function ProviderJobDetailPage() {
                   >
                     Lịch sử báo giá ({quotes.length})
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => navigate('/provider/bookings')}
-                  >
-                    Về Đơn của tôi
-                  </Button>
                 </div>
               </>
             )}

@@ -469,9 +469,6 @@ export function CustomerBookingDetailPage({
                     >
                       Xem lịch sử báo giá ({quotes.length})
                     </Button>
-                    <Button type="button" onClick={() => navigate('/customer/bookings')}>
-                      Về Đơn của tôi
-                    </Button>
                   </div>
                 </>
               )}
