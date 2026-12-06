@@ -57,9 +57,9 @@
 }
 
 .heroName {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 790;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.3px;
   color: var(--text);
   line-height: 1.25;
 }

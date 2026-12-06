@@ -117,6 +117,7 @@ export function ProviderLayout() {
       workspaceSubtitle="Không gian làm việc của thợ"
       navItems={PROVIDER_NAV}
       pageTitleMap={PROVIDER_PAGE_TITLES}
+      displayNameOverride={providerProfile?.businessName}
       footer={<SiteFooter />}
     />
   );

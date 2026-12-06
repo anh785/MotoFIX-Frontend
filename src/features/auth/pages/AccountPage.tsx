@@ -42,7 +42,12 @@ export function AccountPage() {
 
   const basePath =
     activeRole === 'ADMIN' ? '/admin' : activeRole === 'PROVIDER' ? '/provider' : '/customer';
-  const displayName = profile?.fullName || sessionUser?.fullName || 'Tài khoản MotoFix';
+  const displayName = isProvider
+    ? providerProfile?.businessName?.trim() ||
+      profile?.fullName ||
+      sessionUser?.fullName ||
+      'Tài khoản MotoFix'
+    : profile?.fullName || sessionUser?.fullName || 'Tài khoản MotoFix';
   const contactLine = [profile?.phone, profile?.email || sessionUser?.email]
     .filter(Boolean)
     .join(' · ');
@@ -100,46 +105,40 @@ export function AccountPage() {
           </div>
           {isCustomer || isProvider ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-              {isProvider && providerProfile && (
+              {isProvider && providerProfile && providerProfile.approvalStatus !== 'APPROVED' && (
                 <Badge
-                  tone={
-                    providerProfile.approvalStatus === 'APPROVED'
-                      ? 'success'
-                      : providerProfile.approvalStatus === 'REJECTED'
-                        ? 'danger'
-                        : 'warning'
-                  }
+                  tone={providerProfile.approvalStatus === 'REJECTED' ? 'danger' : 'warning'}
                   dot
                 >
-                  {providerProfile.approvalStatus === 'APPROVED'
-                    ? 'Đã duyệt'
-                    : providerProfile.approvalStatus === 'REJECTED'
-                      ? 'Bị từ chối'
-                      : 'Chờ duyệt'}
+                  {providerProfile.approvalStatus === 'REJECTED' ? 'Bị từ chối' : 'Chờ duyệt'}
                 </Badge>
               )}
-              <Link
-                to={`${basePath}/profile`}
-                className={styles.profileEditSmall}
-                aria-label="Chỉnh sửa hồ sơ"
-                title="Chỉnh sửa thông tin cá nhân"
-              >
-                <Pencil size={17} />
-              </Link>
+              {!isProvider && (
+                <Link
+                  to={`${basePath}/profile`}
+                  className={styles.profileEditSmall}
+                  aria-label="Chỉnh sửa hồ sơ"
+                  title="Chỉnh sửa thông tin cá nhân"
+                >
+                  <Pencil size={17} />
+                </Link>
+              )}
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
               <Badge tone="primary" dot>
                 {getRoleLabel(activeRole)}
               </Badge>
-              <Link
-                to={`${basePath}/profile`}
-                className={styles.profileEditSmall}
-                aria-label="Chỉnh sửa hồ sơ"
-                title="Chỉnh sửa thông tin cá nhân"
-              >
-                <Pencil size={17} />
-              </Link>
+              {!isProvider && (
+                <Link
+                  to={`${basePath}/profile`}
+                  className={styles.profileEditSmall}
+                  aria-label="Chỉnh sửa hồ sơ"
+                  title="Chỉnh sửa thông tin cá nhân"
+                >
+                  <Pencil size={17} />
+                </Link>
+              )}
             </div>
           )}
         </div>

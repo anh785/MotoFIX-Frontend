@@ -469,7 +469,7 @@ export function BookingSearchingPage({
 
                   <div className={styles.offerList}>
                     {acceptedOffers.map((offer) => {
-                      const providerName = offer.fullName || offer.businessName || 'Thợ MotoFix';
+                      const providerName = offer.businessName || offer.fullName || 'Thợ MotoFix';
                       const routeMinutes =
                         offer.routeDurationSeconds != null
                           ? Math.max(1, Math.round(offer.routeDurationSeconds / 60))
@@ -481,9 +481,6 @@ export function BookingSearchingPage({
                             <Avatar name={providerName} src={offer.avatarUrl} size="md" />
                             <div className={styles.offerIdentity}>
                               <strong className={styles.offerName}>{providerName}</strong>
-                              {offer.businessName && offer.fullName && (
-                                <span className={styles.offerBusiness}>{offer.businessName}</span>
-                              )}
                               <div className={styles.ratingLine}>
                                 <Star size={13} className={styles.starIcon} aria-hidden="true" />
                                 <span>
@@ -599,8 +596,8 @@ export function BookingSearchingPage({
         {selectedOffer && (
           <div className={styles.mechanicDialog}>
             <MechanicIdentity
-              name={selectedOffer.fullName}
-              businessName={selectedOffer.businessName}
+              name={selectedOffer.businessName || selectedOffer.fullName}
+              businessName={null}
               avatarUrl={selectedOffer.avatarUrl}
               ratingAvg={selectedOffer.ratingAvg}
               ratingCount={selectedOffer.ratingCount}
@@ -640,7 +637,7 @@ export function BookingSearchingPage({
         title="Xác nhận chọn thợ"
         description={
           offerToConfirm
-            ? `Bạn muốn chọn ${offerToConfirm.fullName || offerToConfirm.businessName || 'thợ này'} thực hiện đơn cứu hộ? Sau khi xác nhận, hệ thống sẽ kết nối trực tiếp hai bên.`
+            ? `Bạn muốn chọn ${offerToConfirm.businessName || offerToConfirm.fullName || 'thợ này'} thực hiện đơn cứu hộ? Sau khi xác nhận, hệ thống sẽ kết nối trực tiếp hai bên.`
             : ''
         }
         confirmLabel="Xác nhận chọn thợ"

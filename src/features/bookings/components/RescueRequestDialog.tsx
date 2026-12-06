@@ -20,14 +20,13 @@ export function MechanicIdentity({
   ratingAvg,
   ratingCount,
 }: MechanicIdentityProps) {
-  const displayName = name || businessName || 'Thợ sửa xe';
+  const displayName = businessName || name || 'Thợ sửa xe';
 
   return (
     <div className={styles.mechanic}>
       <Avatar size="lg" className={styles.avatar} name={displayName} src={avatarUrl} />
       <div>
         <strong className={styles.name}>{displayName}</strong>
-        {name && businessName && <p>{businessName}</p>}
         {ratingAvg != null && (
           <span className={styles.rating}>
             <Star size={19} aria-hidden="true" />

@@ -29,6 +29,7 @@ export interface AppShellProps {
   navItems: NavItem[];
   pageTitleMap?: Record<string, string>;
   footer?: ReactNode;
+  displayNameOverride?: string | null;
   showNotifications?: boolean;
   showRealtimeBadge?: boolean;
 }
@@ -67,6 +68,7 @@ export function AppShell({
   navItems,
   pageTitleMap,
   footer,
+  displayNameOverride,
   showNotifications = true,
   showRealtimeBadge = true,
 }: AppShellProps) {
@@ -110,7 +112,8 @@ export function AppShell({
   const workspaceRole = theme === 'admin' ? 'ADMIN' : resolveActiveRole(profile ?? sessionUser);
   const homePath = getDefaultRouteForRole(workspaceRole);
   const accountPath = `${homePath}/account`;
-  const displayName = profile?.fullName || sessionUser?.fullName || sessionUser?.email || '';
+  const displayName =
+    displayNameOverride?.trim() || profile?.fullName || sessionUser?.fullName || sessionUser?.email || '';
   const avatarUrl = profile?.avatarUrl ?? null;
   const wsBadge = formatWsBadge(wsStatus);
 
