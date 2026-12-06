@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
-  Bike,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
@@ -18,7 +17,7 @@ import {
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { useActiveBooking } from '@/features/bookings/hooks/useActiveBooking';
 import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { useAuthStore } from '@/stores/authStore';
@@ -252,7 +251,7 @@ export function ProviderHomePage() {
                 className={cn(
                   styles.toggleSwitch,
                   (isOnline || (toggleActiveMutation.isPending && toggleActiveMutation.variables === true)) &&
-                    styles.toggleSwitchOn,
+                  styles.toggleSwitchOn,
                 )}
               />
             </div>
@@ -265,11 +264,10 @@ export function ProviderHomePage() {
                     {gpsState.syncing
                       ? 'Đang lấy mẫu GPS...'
                       : gpsState.lastSampleAtMs
-                        ? `GPS cập nhật lúc ${formatTimeClock(gpsState.lastSampleAtMs)}${
-                            gpsState.accuracyM != null
-                              ? ` · Sai số ~${Math.round(gpsState.accuracyM)} m`
-                              : ''
-                          }`
+                        ? `GPS cập nhật lúc ${formatTimeClock(gpsState.lastSampleAtMs)}${gpsState.accuracyM != null
+                          ? ` · Sai số ~${Math.round(gpsState.accuracyM)} m`
+                          : ''
+                        }`
                         : 'Đang chờ tọa độ GPS hợp lệ...'}
                   </span>
                 ) : (
@@ -386,9 +384,11 @@ export function ProviderHomePage() {
 
                 return (
                   <article key={offer.offerId} className={styles.offerCard}>
-                    <span className={styles.offerIconCircle} aria-hidden="true">
-                      <Bike size={20} />
-                    </span>
+                    <Avatar
+                      name={offer.customerName || 'Khách hàng'}
+                      src={offer.customerAvatarUrl}
+                      size="md"
+                    />
 
                     <div className={styles.offerMain}>
                       <div className={styles.offerTopRow}>

@@ -91,6 +91,8 @@ export interface IncomingOffer {
   estimatedMax: number | null;
   estimatedArrivalMinutes: number | null;
   note: string | null;
+  customerName?: string | null;
+  customerAvatarUrl?: string | null;
 }
 
 export interface AcceptOfferRequest {
@@ -112,6 +114,8 @@ export interface OfferResultResponse {
   estimatedMax: number | null;
   estimatedArrivalMinutes: number | null;
   note: string | null;
+  customerName?: string | null;
+  customerAvatarUrl?: string | null;
 }
 
 export interface ProviderOfferSyncEvent {
