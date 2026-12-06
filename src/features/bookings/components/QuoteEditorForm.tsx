@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Send, X } from 'lucide-react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui';
-import { formatVnd } from '@/features/provider/utils/offerFormat';
+import {
+  formatIntegerWithDots,
+  formatVnd,
+  parseFormattedDigits,
+} from '@/features/provider/utils/offerFormat';
 import type { CreateQuotePayload, QuoteResponse } from '@/types/booking';
 import {
   createQuoteSchema,
@@ -28,8 +32,8 @@ function buildDefaultValues(baseQuote?: QuoteResponse | null): CreateQuoteFormVa
         {
           itemType: 'LABOR',
           name: '',
-          quantity: 1,
-          unitPrice: 0,
+          quantity: undefined as unknown as number,
+          unitPrice: undefined as unknown as number,
           description: '',
         },
       ],
@@ -204,24 +208,46 @@ export function QuoteEditorForm({
                     {...register(`items.${index}.name`)}
                   />
 
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    aria-label={`Số lượng ${index + 1}`}
-                    placeholder="SL"
-                    className={styles.controlInput}
-                    {...register(`items.${index}.quantity`, { valueAsNumber: true })}
+                  <Controller
+                    control={control}
+                    name={`items.${index}.quantity`}
+                    render={({ field: qtyField }) => (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`Số lượng ${index + 1}`}
+                        placeholder="Số lượng"
+                        className={styles.controlInput}
+                        name={qtyField.name}
+                        ref={qtyField.ref}
+                        onBlur={qtyField.onBlur}
+                        value={
+                          qtyField.value == null || Number.isNaN(qtyField.value)
+                            ? ''
+                            : String(qtyField.value)
+                        }
+                        onChange={(e) => qtyField.onChange(parseFormattedDigits(e.target.value))}
+                      />
+                    )}
                   />
 
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
-                    aria-label={`Đơn giá ${index + 1}`}
-                    placeholder="Đơn giá (đ)"
-                    className={styles.controlInput}
-                    {...register(`items.${index}.unitPrice`, { valueAsNumber: true })}
+                  <Controller
+                    control={control}
+                    name={`items.${index}.unitPrice`}
+                    render={({ field: priceField }) => (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`Đơn giá ${index + 1}`}
+                        placeholder="Đơn giá (VNĐ)"
+                        className={styles.controlInput}
+                        name={priceField.name}
+                        ref={priceField.ref}
+                        onBlur={priceField.onBlur}
+                        value={formatIntegerWithDots(priceField.value)}
+                        onChange={(e) => priceField.onChange(parseFormattedDigits(e.target.value))}
+                      />
+                    )}
                   />
 
                   <button
@@ -274,8 +300,8 @@ export function QuoteEditorForm({
               append({
                 itemType: 'PART',
                 name: '',
-                quantity: 1,
-                unitPrice: 0,
+                quantity: undefined as unknown as number,
+                unitPrice: undefined as unknown as number,
                 description: '',
               })
             }

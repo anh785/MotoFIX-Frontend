@@ -11,12 +11,18 @@ export const quoteItemSchema = z.object({
     .min(1, 'Vui lòng nhập tên hạng mục.')
     .max(200, 'Tên hạng mục không vượt quá 200 ký tự.'),
   quantity: z
-    .number({ invalid_type_error: 'Số lượng phải là số nguyên.' })
+    .number({
+      required_error: 'Vui lòng nhập số lượng.',
+      invalid_type_error: 'Số lượng phải là số nguyên.',
+    })
     .int('Số lượng phải là số nguyên dương.')
     .min(1, 'Số lượng tối thiểu là 1.')
     .max(999, 'Số lượng tối đa là 999.'),
   unitPrice: z
-    .number({ invalid_type_error: 'Đơn giá phải là số.' })
+    .number({
+      required_error: 'Vui lòng nhập đơn giá.',
+      invalid_type_error: 'Đơn giá phải là số.',
+    })
     .finite('Đơn giá không hợp lệ.')
     .min(0, 'Đơn giá không được âm.')
     .max(MAX_UNIT_PRICE, 'Đơn giá vượt quá giới hạn cho phép.'),

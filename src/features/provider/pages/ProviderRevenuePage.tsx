@@ -1,5 +1,5 @@
 import { ArrowRight, Banknote, Calendar, CheckCircle2, Landmark, Wallet } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { usePhase08TabSync } from '@/features/bookings/hooks/useBookingFlow';
@@ -16,6 +16,8 @@ import styles from './ProviderRevenuePage.module.css';
 
 export function ProviderRevenuePage() {
   usePhase08TabSync();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const todayIso = formatLocalDateIso();
   const rawDate = searchParams.get('date');
@@ -139,16 +141,23 @@ export function ProviderRevenuePage() {
 
                     <div className={styles.rowRight}>
                       <strong className={styles.rowAmount}>+{formatVnd(item.totalAmount)}</strong>
-                      <Link to={`/provider/bookings/${item.id}`}>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          rightIcon={<ArrowRight size={14} />}
-                        >
-                          Chi tiết
-                        </Button>
-                      </Link>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        rightIcon={<ArrowRight size={14} />}
+                        onClick={() =>
+                          navigate(`/provider/bookings/${item.id}`, {
+                            state: {
+                              returnTo: `${location.pathname}${location.search}`,
+                              returnLabel: 'Về Doanh thu',
+                              scrollY: window.scrollY,
+                            },
+                          })
+                        }
+                      >
+                        Chi tiết
+                      </Button>
                     </div>
                   </article>
                 );

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clock, History, Info, XCircle } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
@@ -48,6 +48,12 @@ export function CustomerBookingDetailPage({
   onRefetchBooking,
 }: CustomerBookingDetailPageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const detailNavState = location.state as {
+    returnTo?: string;
+    returnLabel?: string;
+    scrollY?: number;
+  } | null;
 
   const isTerminal = booking.status === 'COMPLETED' || booking.status === 'CANCELLED';
   const trackingAllowed = canTrackProviderLocation(booking);
@@ -143,7 +149,16 @@ export function CustomerBookingDetailPage({
   const activeTotalAmount = booking.totalAmount ?? acceptedQuote?.totalAmount ?? null;
 
   return (
-    <FlowLayout title="Chi tiết đơn cứu hộ" backTo="/customer/bookings" backLabel="Về Đơn của tôi">
+    <FlowLayout
+      title="Chi tiết đơn cứu hộ"
+      backTo={detailNavState?.returnTo || '/customer/bookings'}
+      backLabel={detailNavState?.returnLabel || 'Về Đơn của tôi'}
+      backState={
+        typeof detailNavState?.scrollY === 'number'
+          ? { restoreScrollY: detailNavState.scrollY }
+          : undefined
+      }
+    >
       <div className={styles.pageWrap}>
         <BookingFlowHeader
           booking={booking}

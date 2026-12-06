@@ -52,9 +52,31 @@ export function formatRouteDuration(seconds?: number | null): string | null {
   return `~${mins} phút`;
 }
 
+export function formatIntegerWithDots(value?: number | string | null): string {
+  if (value == null || value === '') return '';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    const rounded = Math.round(value);
+    const sign = rounded < 0 ? '-' : '';
+    const digits = String(Math.abs(rounded));
+    return `${sign}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  }
+  const digits = value.replace(/\D/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function parseFormattedDigits(raw: string): number | undefined {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return undefined;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 export function formatVnd(amount?: number | null): string {
   if (amount == null || !Number.isFinite(amount)) return '—';
-  return `${Math.round(amount).toLocaleString('vi-VN')} đ`;
+  return `${formatIntegerWithDots(Math.round(amount))} đ`;
 }
 
 export function formatCountdownSeconds(totalSec: number): string {

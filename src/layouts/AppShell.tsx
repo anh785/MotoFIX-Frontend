@@ -79,8 +79,17 @@ export function AppShell({
   const [loggingOut, setLoggingOut] = useState(false);
 
   useLayoutEffect(() => {
+    const restoreScrollY = (location.state as { restoreScrollY?: number } | null)?.restoreScrollY;
+    if (typeof restoreScrollY === 'number') {
+      window.scrollTo({ top: restoreScrollY, left: 0, behavior: 'auto' });
+      const raf = window.requestAnimationFrame(() => {
+        window.scrollTo({ top: restoreScrollY, left: 0, behavior: 'auto' });
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [location.pathname]);
+    return undefined;
+  }, [location.pathname, location.key, location.state]);
 
   const handleNavItemClick = (event: MouseEvent<HTMLAnchorElement>, item: NavItem) => {
     if (location.pathname !== item.to) return;

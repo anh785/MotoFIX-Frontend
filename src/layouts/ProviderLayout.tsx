@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { ClipboardList, Home, User, Wallet } from 'lucide-react';
-import { Outlet, useMatch } from 'react-router-dom';
+import { Outlet, useLocation, useMatch } from 'react-router-dom';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { getSiteInfoTitles } from '@/components/layout/siteInfo';
 import { useActiveBooking, useActiveBookingSync } from '@/features/bookings/hooks/useActiveBooking';
@@ -54,6 +54,12 @@ const PROVIDER_PAGE_TITLES: Record<string, string> = {
 
 export function ProviderLayout() {
   const isJobDetail = useMatch('/provider/bookings/:bookingId');
+  const location = useLocation();
+  const detailNavState = location.state as {
+    returnTo?: string;
+    returnLabel?: string;
+    scrollY?: number;
+  } | null;
   const userId = useAuthStore((state) => state.user?.id);
   const { data: providerProfile } = useProviderProfile();
   const { data: activeBooking } = useActiveBooking();
@@ -91,8 +97,13 @@ export function ProviderLayout() {
         title="Chi tiết đơn cứu hộ"
         subtitle="MotoFix · Đối tác thợ"
         theme="provider"
-        backTo="/provider/bookings"
-        backLabel="Về Đơn của tôi"
+        backTo={detailNavState?.returnTo || '/provider/bookings'}
+        backLabel={detailNavState?.returnLabel || 'Về Đơn của tôi'}
+        backState={
+          typeof detailNavState?.scrollY === 'number'
+            ? { restoreScrollY: detailNavState.scrollY }
+            : undefined
+        }
       >
         <Outlet />
       </FlowLayout>

@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2, Clock, History, MapPin, Star, Wrench } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
@@ -51,6 +51,8 @@ export function BookingHistorySection({
   onFilterChange,
   onPageChange,
 }: BookingHistorySectionProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const items = data?.content ?? [];
   const totalElements = data?.totalElements ?? 0;
   const totalPages = Math.max(1, data?.totalPages ?? 1);
@@ -191,16 +193,23 @@ export function BookingHistorySection({
                     <span className={styles.plateLabel}>
                       {booking.vehicleLicensePlate || 'Chưa có biển số'}
                     </span>
-                    <Link to={detailPath}>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        rightIcon={<ArrowRight size={14} />}
-                      >
-                        Xem chi tiết
-                      </Button>
-                    </Link>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      rightIcon={<ArrowRight size={14} />}
+                      onClick={() =>
+                        navigate(detailPath, {
+                          state: {
+                            returnTo: `${location.pathname}${location.search}`,
+                            returnLabel: 'Về Lịch sử đơn',
+                            scrollY: window.scrollY,
+                          },
+                        })
+                      }
+                    >
+                      Xem chi tiết
+                    </Button>
                   </div>
                 </article>
               );

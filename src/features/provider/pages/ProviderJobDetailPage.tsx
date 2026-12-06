@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -111,6 +111,15 @@ export function ProviderJobDetailPage() {
   const quoteLockRef = useRef(false);
   const paymentLockRef = useRef(false);
   const cancelLockRef = useRef(false);
+  const reviseEditorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showReviseEditor) return;
+    const raf = window.requestAnimationFrame(() => {
+      reviseEditorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [showReviseEditor]);
 
   if (bookingLoading) {
     return (
@@ -532,13 +541,15 @@ export function ProviderJobDetailPage() {
                 </div>
 
                 {showReviseEditor && (
-                  <QuoteEditorForm
-                    mode="revise"
-                    baseQuote={pendingQuote}
-                    submitting={reviseQuoteMutation.isPending}
-                    onCancel={() => setShowReviseEditor(false)}
-                    onSubmitPayload={(payload) => handleCreateOrReviseQuote('revise', payload)}
-                  />
+                  <div ref={reviseEditorRef} style={{ scrollMarginTop: 76 }}>
+                    <QuoteEditorForm
+                      mode="revise"
+                      baseQuote={pendingQuote}
+                      submitting={reviseQuoteMutation.isPending}
+                      onCancel={() => setShowReviseEditor(false)}
+                      onSubmitPayload={(payload) => handleCreateOrReviseQuote('revise', payload)}
+                    />
+                  </div>
                 )}
               </>
             ) : (
@@ -631,13 +642,15 @@ export function ProviderJobDetailPage() {
                 </div>
 
                 {showReviseEditor && (
-                  <QuoteEditorForm
-                    mode="revise"
-                    baseQuote={pendingQuote ?? acceptedQuote}
-                    submitting={reviseQuoteMutation.isPending}
-                    onCancel={() => setShowReviseEditor(false)}
-                    onSubmitPayload={(payload) => handleCreateOrReviseQuote('revise', payload)}
-                  />
+                  <div ref={reviseEditorRef} style={{ scrollMarginTop: 76 }}>
+                    <QuoteEditorForm
+                      mode="revise"
+                      baseQuote={pendingQuote ?? acceptedQuote}
+                      submitting={reviseQuoteMutation.isPending}
+                      onCancel={() => setShowReviseEditor(false)}
+                      onSubmitPayload={(payload) => handleCreateOrReviseQuote('revise', payload)}
+                    />
+                  </div>
                 )}
 
                 <div className={styles.revertBox}>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -45,9 +45,11 @@ import {
   formatCountdownSeconds,
   formatDateTimeShort,
   formatDistanceMeters,
+  formatIntegerWithDots,
   formatRouteDuration,
   formatVnd,
   parseBackendDateTime,
+  parseFormattedDigits,
 } from '../utils/offerFormat';
 import styles from './ProviderOfferDetailPage.module.css';
 
@@ -81,8 +83,10 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
   const [actionError, setActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const submitLockRef = useRef(false);
+  const acceptFormRef = useRef<HTMLFormElement | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
     watch,
@@ -90,6 +94,14 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
   } = useForm<AcceptOfferFormValues>({
     resolver: zodResolver(acceptOfferSchema),
   });
+
+  useEffect(() => {
+    if (!composeOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      acceptFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [composeOpen]);
 
   const minWatch = watch('estimatedMin');
   const maxWatch = watch('estimatedMax');
@@ -398,6 +410,8 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
                 </div>
               ) : (
                 <form
+                  ref={acceptFormRef}
+                  style={{ scrollMarginTop: 80 }}
                   className={styles.acceptForm}
                   onSubmit={handleSubmit(onAcceptSubmit)}
                   noValidate
@@ -408,27 +422,49 @@ export function ProviderOfferDetailPage({ mode }: ProviderOfferDetailPageProps) 
                   </div>
 
                   <div className={styles.priceGrid}>
-                    <Input
-                      label="Giá từ (VNĐ)"
-                      placeholder="Ví dụ: 150000"
-                      type="number"
-                      min={1000}
-                      step={1000}
-                      required
-                      disabled={acceptMutation.isPending}
-                      error={errors.estimatedMin?.message}
-                      {...register('estimatedMin')}
+                    <Controller
+                      control={control}
+                      name="estimatedMin"
+                      render={({ field }) => (
+                        <Input
+                          label="Giá từ (VNĐ)"
+                          placeholder="Ví dụ: 150.000"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          disabled={acceptMutation.isPending}
+                          error={errors.estimatedMin?.message}
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          value={formatIntegerWithDots(field.value)}
+                          onChange={(e) =>
+                            field.onChange(parseFormattedDigits(e.target.value) ?? undefined)
+                          }
+                        />
+                      )}
                     />
-                    <Input
-                      label="Giá đến (VNĐ)"
-                      placeholder="Ví dụ: 300000"
-                      type="number"
-                      min={1000}
-                      step={1000}
-                      required
-                      disabled={acceptMutation.isPending}
-                      error={errors.estimatedMax?.message}
-                      {...register('estimatedMax')}
+                    <Controller
+                      control={control}
+                      name="estimatedMax"
+                      render={({ field }) => (
+                        <Input
+                          label="Giá đến (VNĐ)"
+                          placeholder="Ví dụ: 300.000"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          disabled={acceptMutation.isPending}
+                          error={errors.estimatedMax?.message}
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          value={formatIntegerWithDots(field.value)}
+                          onChange={(e) =>
+                            field.onChange(parseFormattedDigits(e.target.value) ?? undefined)
+                          }
+                        />
+                      )}
                     />
                   </div>
 
