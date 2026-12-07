@@ -1,0 +1,46 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-ci:
+    name: Typecheck, Lint, Unit Tests & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Run Vitest unit & component tests
+        run: npx vitest run --maxWorkers=2
+
+      - name: Production build check
+        env:
+          VITE_API_BASE_URL: /api
+          VITE_WS_URL: /ws
+          VITE_MAPBOX_ACCESS_TOKEN: ""
+          VITE_GA_MEASUREMENT_ID: ""
+        run: npm run build
