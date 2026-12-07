@@ -259,4 +259,72 @@ describe('createAnalyticsService', () => {
     expect(reviewCalls).toHaveLength(0);
     expect(window['ga-disable-G-TEST123456']).toBe(true);
   });
+
+  it('pushes native Arguments objects (not Arrays) into window.dataLayer in canonical order', () => {
+    const service = createAnalyticsService(() => createProdConfig());
+    service.applyConsent('granted');
+    service.trackPageView('/customer', '', { role: 'CUSTOMER' });
+    service.trackPageView('/customer/bookings', '', { role: 'CUSTOMER' });
+    service.trackLogin({ method: 'email', userRole: 'CUSTOMER' });
+
+    const layer = window.dataLayer ?? [];
+    expect(layer.length).toBe(7);
+
+    for (const entry of layer) {
+      expect(Object.prototype.toString.call(entry)).toBe('[object Arguments]');
+      expect(Array.isArray(entry)).toBe(false);
+    }
+
+    const tuples = layer.map((entry) => Array.from(entry as ArrayLike<unknown>));
+    expect(tuples[0][0]).toBe('consent');
+    expect(tuples[0][1]).toBe('default');
+    expect(tuples[0][2]).toEqual({
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
+
+    expect(tuples[1][0]).toBe('consent');
+    expect(tuples[1][1]).toBe('update');
+    expect(tuples[1][2]).toEqual({ analytics_storage: 'granted' });
+
+    expect(tuples[2][0]).toBe('js');
+    expect(tuples[2][1]).toBeInstanceOf(Date);
+
+    expect(tuples[3][0]).toBe('config');
+    expect(tuples[3][1]).toBe('G-TEST123456');
+    expect(tuples[3][2]).toMatchObject({ send_page_view: false, anonymize_ip: true });
+
+    expect(tuples[4][0]).toBe('event');
+    expect(tuples[4][1]).toBe('page_view');
+    expect(tuples[4][2]).toMatchObject({ page_path: '/customer', user_role: 'CUSTOMER' });
+
+    expect(tuples[5][0]).toBe('event');
+    expect(tuples[5][1]).toBe('page_view');
+    expect(tuples[5][2]).toMatchObject({
+      page_path: '/customer/bookings',
+      user_role: 'CUSTOMER',
+    });
+
+    expect(tuples[6][0]).toBe('event');
+    expect(tuples[6][1]).toBe('login');
+    expect(tuples[6][2]).toMatchObject({ method: 'email', user_role: 'CUSTOMER' });
+  });
+
+  it('re-emits page_view if user revokes consent and grants it again on the same route', () => {
+    const service = createAnalyticsService(() => createProdConfig());
+    service.applyConsent('granted');
+    service.trackPageView('/customer', '', { role: 'CUSTOMER' });
+
+    service.applyConsent('denied');
+    service.applyConsent('granted');
+    service.trackPageView('/customer', '', { role: 'CUSTOMER' });
+
+    const pageViews = (window.dataLayer ?? [])
+      .map((entry) => Array.from(entry as ArrayLike<unknown>))
+      .filter((tuple) => tuple[0] === 'event' && tuple[1] === 'page_view');
+
+    expect(pageViews).toHaveLength(2);
+  });
 });
