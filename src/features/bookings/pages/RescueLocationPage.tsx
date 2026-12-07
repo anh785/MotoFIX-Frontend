@@ -5,6 +5,7 @@ import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap, type MapCoordinate } from '@/components/map/MotoFixMap';
 import { Button, Card, ErrorState, Skeleton } from '@/components/ui';
 import { isMapboxPermanentGeocodingEnabled } from '@/config/mapbox';
+import { analytics } from '@/services/analytics';
 import { useActiveBooking } from '@/features/bookings/hooks/useActiveBooking';
 import { useRescueDraftStore } from '@/features/bookings/stores/rescueDraftStore';
 import { FlowLayout } from '@/layouts/FlowLayout';
@@ -129,6 +130,11 @@ export function RescueLocationPage() {
       if (seq !== requestSeqRef.current) return;
       setResults(found);
       setEmptySearch(found.length === 0);
+      analytics.trackSearch({
+        searchType: 'location',
+        resultsCount: found.length,
+        hasResults: found.length > 0,
+      });
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       if (seq !== requestSeqRef.current) return;

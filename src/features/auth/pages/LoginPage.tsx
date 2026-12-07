@@ -6,7 +6,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { BrandLogo, Button, Input, PasswordInput } from '@/components/ui';
-import { getDefaultRouteForUser } from '@/utils/roles';
+import { analytics } from '@/services/analytics';
+import { getDefaultRouteForUser, resolveActiveRole } from '@/utils/roles';
 import { loginSchema, type LoginFormValues } from '../schemas/loginSchema';
 import { performLogin } from '../services/sessionManager';
 import styles from './AuthPages.module.css';
@@ -40,6 +41,10 @@ export function LoginPage() {
 
     try {
       const result = await performLogin(values);
+      analytics.trackLogin({
+        method: 'email',
+        userRole: resolveActiveRole(result.user) ?? 'CUSTOMER',
+      });
       const defaultRoute = getDefaultRouteForUser(result.user);
       const requestedFrom = state?.from;
 

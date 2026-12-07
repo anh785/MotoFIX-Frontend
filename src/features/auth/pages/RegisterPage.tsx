@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { BrandLogo, Button, Input, PasswordInput } from '@/components/ui';
+import { analytics } from '@/services/analytics';
 import { registerApi } from '../api/authApi';
 import { registerSchema, type RegisterFormValues } from '../schemas/registerSchema';
 import styles from './AuthPages.module.css';
@@ -41,6 +42,7 @@ export function RegisterPage() {
         phone: values.phone.trim(),
         password: values.password,
       });
+      analytics.trackSignUp({ method: 'email' });
 
       toast.success('Đăng ký tài khoản thành công. Vui lòng đăng nhập.');
       navigate('/login', {

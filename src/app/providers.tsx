@@ -2,6 +2,8 @@ import { useEffect, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import { queryClient } from '@/api/queryClient';
+import { AnalyticsConsentBanner } from '@/components/analytics/AnalyticsConsentBanner';
+import { AnalyticsTracker } from '@/components/analytics/AnalyticsTracker';
 import { AppToaster } from '@/components/ui';
 import { bootstrapSession, initMultiTabSessionSync } from '@/features/auth/services/sessionManager';
 import { wsClient } from '@/services/wsClient';
@@ -52,7 +54,9 @@ export function AppProviders({ children }: AppProvidersProps) {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <SessionOrchestrator />
+        <AnalyticsTracker />
         {children}
+        <AnalyticsConsentBanner />
         <AppToaster />
       </BrowserRouter>
     </QueryClientProvider>

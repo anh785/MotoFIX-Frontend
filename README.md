@@ -34,6 +34,10 @@ Chi tiết các biến môi trường:
 | `VITE_MAPBOX_GEOCODING_PERMANENT`            | `false`                 | `false`             | Temporary Geocoding (`100.000` req/tháng miễn phí). `permanent=true` yêu cầu gói trả phí trên Mapbox |
 | `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M`      | `1000`                  | `100`               | Khớp cấu hình `PROVIDER_LOCATION_MAX_ACCURACY_M` ở Backend                                           |
 | `VITE_SUPPORT_HOTLINE` / `EMAIL` / `ADDRESS` | —                       | —                   | Thông tin hỗ trợ công khai hiển thị ở footer                                                         |
+| `VITE_GA_MEASUREMENT_ID`                     | `""`                    | `G-...`             | Google Analytics 4 Measurement ID (tùy chọn; tự động tắt ở localhost, test và staging)               |
+| `VITE_GA_ENABLE_IN_DEV`                      | `false`                 | `false`             | Chỉ bật `true` khi cần test GA4 DebugView trên môi trường local                                      |
+| `VITE_GA_DEBUG`                              | `false`                 | `false`             | Bật `true` để gắn `debug_mode=true` gửi vào GA4 DebugView                                            |
+| `VITE_GA_ALLOWED_HOSTS`                      | `""`                    | `""`                | Danh sách domain production cho phép gửi GA4 (phân tách dấu phẩy, tùy chọn)                          |
 
 ## Lệnh phát triển, Build, Preview & Kiểm thử
 
@@ -85,6 +89,12 @@ Reverse Proxy (Nginx / Caddy / Ingress)
 - **Source maps**: `vite.config.ts` đặt `build.sourcemap = false` để không lộ mã nguồn TypeScript trên môi trường production.
 - **Giấy tờ xác minh thợ**: Mọi giấy tờ (`provider-documents/...`) tải qua `POST /api/providers/documents` và xem qua Signed URL ngắn hạn theo yêu cầu; không lưu vào `localStorage`/`sessionStorage`, không tự động tải URL ngoài chưa xác minh.
 - **Mapbox Geocoding**: Giữ `VITE_MAPBOX_GEOCODING_PERMANENT=false` trừ khi tài khoản Mapbox đã bật quyền Permanent Geocoding (tránh lỗi `429 RATE_LIMIT_EXCEEDED` và vi phạm điều khoản lưu trữ kết quả Temporary Geocoding).
+- **Google Analytics 4 (GA4)**:
+  - Quản lý Measurement ID qua `VITE_GA_MEASUREMENT_ID` và nạp `gtag.js` động sau khi người dùng đồng ý qua banner quyền riêng tư (có thể bật/tắt lại trong mục **Tài khoản -> Quyền riêng tư & Phân tích**).
+  - Tự động chặn gửi dữ liệu trên `localhost`, `127.0.0.1`, môi trường `test`, và các domain `staging` / `preview` trừ khi bật `VITE_GA_ENABLE_IN_DEV=true`.
+  - Áp dụng bộ lọc Zero-PII: không gửi email, số điện thoại, GPS, địa chỉ, biển số xe, mật khẩu, JWT hay nội dung bình luận; URL chứa UUID/ID được chuẩn hóa thành `:id`.
+  - Theo dõi các sự kiện: `page_view`, `sign_up`, `login`, `search`, `booking_created`, `provider_selected`, `quote_accepted`, `booking_completed`, `payment_completed`, `review_submitted`, `app_error`.
+  - Để kiểm tra cục bộ với GA4 DebugView: đặt `VITE_GA_MEASUREMENT_ID=G-...`, `VITE_GA_ENABLE_IN_DEV=true`, `VITE_GA_DEBUG=true` trong `.env.local`, đồng ý trên banner quyền riêng tư và mở **Admin -> DebugView** trên Google Analytics.
 
 ## Cập nhật phiên bản & Rollback
 

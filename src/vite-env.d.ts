@@ -12,6 +12,10 @@ interface ImportMetaEnv {
   readonly VITE_SUPPORT_HOTLINE?: string;
   readonly VITE_SUPPORT_EMAIL?: string;
   readonly VITE_SUPPORT_ADDRESS?: string;
+  readonly VITE_GA_MEASUREMENT_ID?: string;
+  readonly VITE_GA_ENABLE_IN_DEV?: string;
+  readonly VITE_GA_DEBUG?: string;
+  readonly VITE_GA_ALLOWED_HOSTS?: string;
 }
 
 interface ImportMeta {

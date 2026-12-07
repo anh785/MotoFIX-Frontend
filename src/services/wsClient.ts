@@ -1,5 +1,6 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs';
 import { queryClient } from '@/api/queryClient';
+import { analytics } from '@/services/analytics';
 import { useAuthStore } from '@/stores/authStore';
 
 export type WsConnectionStatus =
@@ -192,6 +193,13 @@ class MotoFixWsClient {
           useAuthStore.getState().accessToken &&
           useAuthStore.getState().status === 'authenticated'
         ) {
+          if (closeEvent?.code && closeEvent.code !== 1000 && closeEvent.code !== 1001) {
+            analytics.trackAppError({
+              errorSource: 'websocket',
+              errorCode: `WS_CLOSE_${closeEvent.code}`,
+              fatal: false,
+            });
+          }
           if (this.hasConnectedOnce) {
             this.wasDropped = true;
           }
@@ -213,6 +221,11 @@ class MotoFixWsClient {
           this.authFailureDetected = true;
           this.setStatus('reconnecting');
         }
+        analytics.trackAppError({
+          errorSource: 'websocket',
+          errorCode: this.authFailureDetected ? 'STOMP_AUTH_ERROR' : 'STOMP_ERROR',
+          fatal: false,
+        });
       },
     });
 

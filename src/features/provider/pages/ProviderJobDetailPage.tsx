@@ -52,6 +52,7 @@ import {
   formatShortBookingCode,
 } from '@/features/bookings/utils/phase08Utils';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
+import { analytics } from '@/services/analytics';
 import {
   isProviderSelectedStatus,
   type CreateQuotePayload,
@@ -261,6 +262,10 @@ export function ProviderJobDetailPage() {
     setActionError(null);
     try {
       await completeMutation.mutateAsync();
+      analytics.trackBookingCompleted(booking.id, {
+        itemCount: acceptedItems.length,
+        value: activeTotalAmount ?? undefined,
+      });
       setCompletionOpen(false);
       setCheckedItemIds([]);
       toast.success('Đã xác nhận hoàn thành sửa chữa. Đơn chuyển sang chờ thanh toán.');
@@ -284,6 +289,10 @@ export function ProviderJobDetailPage() {
     setActionError(null);
     try {
       await confirmPaymentMutation.mutateAsync(paymentMethod);
+      analytics.trackPaymentCompleted(booking.id, {
+        paymentMethod,
+        value: activeTotalAmount ?? undefined,
+      });
       setConfirmPaymentOpen(false);
       toast.success('Đã xác nhận nhận tiền. Đơn cứu hộ đã hoàn tất!');
     } catch (err) {

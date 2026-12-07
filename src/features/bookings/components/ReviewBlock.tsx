@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Clock, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { Button } from '@/components/ui';
+import { analytics } from '@/services/analytics';
 import type { ActiveBooking, ReviewResponse } from '@/types/booking';
 import { cn } from '@/utils/cn';
 import { useCreateReviewMutation } from '../hooks/useBookingFlow';
@@ -133,6 +134,10 @@ export function ReviewBlock({ booking, onRefetchBooking }: ReviewBlockProps) {
       const created = await createReviewMutation.mutateAsync({
         rating,
         ...(trimmedComment ? { comment: trimmedComment } : {}),
+      });
+      analytics.trackReviewSubmitted(booking.id, {
+        rating: created.rating,
+        hasComment: Boolean(trimmedComment),
       });
       setSubmittedReview(created);
       toast.success('Đã gửi đánh giá thợ thành công!');

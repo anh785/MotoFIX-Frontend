@@ -1,10 +1,13 @@
+import { AppErrorBoundary } from './components/analytics/AppErrorBoundary';
 import { AppProviders } from './app/providers';
 import { AppRoutes } from './app/router';
 
 export function App() {
   return (
     <AppProviders>
-      <AppRoutes />
+      <AppErrorBoundary>
+        <AppRoutes />
+      </AppErrorBoundary>
     </AppProviders>
   );
 }

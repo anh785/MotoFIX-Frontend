@@ -9,6 +9,7 @@ import {
   withRefreshLock,
 } from '@/features/auth/services/sessionSync';
 import { useAuthStore } from '@/stores/authStore';
+import { analytics } from '@/services/analytics';
 import type { LoginResponse } from '@/types/auth';
 import { resolveActiveRole } from '@/utils/roles';
 
@@ -289,6 +290,25 @@ httpClient.interceptors.response.use(
       }
     }
 
-    return Promise.reject(normalizeApiError(error));
+    const apiError = normalizeApiError(error);
+    if (
+      !apiError.isCanceled &&
+      (apiError.isTimeout || apiError.isNetworkError || apiError.status >= 500)
+    ) {
+      analytics.trackAppError({
+        errorSource: 'api',
+        errorCode: apiError.isTimeout
+          ? 'TIMEOUT'
+          : apiError.isNetworkError
+            ? 'NETWORK_ERROR'
+            : `HTTP_${apiError.status}`,
+        httpStatus: apiError.status || undefined,
+        httpMethod: originalRequest?.method?.toUpperCase(),
+        endpointPath: originalRequest?.url,
+        fatal: false,
+      });
+    }
+
+    return Promise.reject(apiError);
   },
 );

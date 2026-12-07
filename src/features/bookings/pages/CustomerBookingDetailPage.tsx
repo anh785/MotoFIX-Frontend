@@ -9,6 +9,7 @@ import { FlowChatWidget } from '@/features/chat/components/FlowChatWidget';
 import { usePublicProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
 import { FlowLayout } from '@/layouts/FlowLayout';
+import { analytics } from '@/services/analytics';
 import { isProviderSelectedStatus, type ActiveBooking, type QuoteResponse } from '@/types/booking';
 import { useRescueDraftStore } from '../stores/rescueDraftStore';
 import { BookingFlowHeader } from '../components/BookingFlowHeader';
@@ -102,6 +103,11 @@ export function CustomerBookingDetailPage({
     setActionError(null);
     try {
       const accepted = await acceptQuoteMutation.mutateAsync(quoteToAccept.id);
+      analytics.trackQuoteAccepted(booking.id, accepted.id, {
+        quoteVersion: accepted.version,
+        itemCount: accepted.items?.length ?? 0,
+        value: accepted.totalAmount,
+      });
       setQuoteToAccept(null);
       toast.success(`Đã chấp nhận báo giá v${accepted.version}.`);
     } catch (err) {

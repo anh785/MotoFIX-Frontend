@@ -30,6 +30,7 @@ import {
   RescueRequestDialog,
 } from '@/features/bookings/components/RescueRequestDialog';
 import { FlowLayout } from '@/layouts/FlowLayout';
+import { analytics } from '@/services/analytics';
 import type { ActiveBooking, BookingOfferSummary } from '@/types/booking';
 import { cn } from '@/utils/cn';
 import styles from './BookingSearchingPage.module.css';
@@ -202,6 +203,15 @@ export function BookingSearchingPage({
     setActionError(null);
     try {
       const res = await searchRoundMutation.mutateAsync(currentRound);
+      const nextRound = res.searchRound ?? currentRound + 1;
+      analytics.trackSearch(
+        {
+          searchType: 'provider_expand',
+          searchRound: nextRound,
+          radiusKm: res.radiusKm,
+        },
+        `search_expand:${bookingId}:${nextRound}`,
+      );
       toast.success(res.message || `Đã mở rộng tìm kiếm lên ${res.radiusKm} km`);
     } catch (err) {
       const apiErr = normalizeApiError(err);
@@ -230,6 +240,10 @@ export function BookingSearchingPage({
     setActionError(null);
     try {
       await selectOfferMutation.mutateAsync(offerToConfirm.offerId);
+      analytics.trackProviderSelected(bookingId, offerToConfirm.offerId, {
+        searchRound: currentRound,
+        acceptedOffersCount: acceptedOffers.length,
+      });
       setOfferToConfirm(null);
       setSelectedOffer(null);
       toast.success('Đã chọn thợ thành công! Đang chuyển sang theo dõi đơn.');

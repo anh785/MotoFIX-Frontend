@@ -29,6 +29,7 @@ import {
 import { MediaLightbox, MediaThumbnail } from '@/features/media/components/MediaLightbox';
 import { useVehicles } from '@/features/vehicles/hooks/useVehicles';
 import { FlowLayout } from '@/layouts/FlowLayout';
+import { analytics } from '@/services/analytics';
 import { useAuthStore } from '@/stores/authStore';
 import type { UploadedMedia } from '@/types/media';
 import { resolveActiveRole } from '@/utils/roles';
@@ -322,6 +323,11 @@ export function RescueDetailsPage() {
         media: uploadedMedia,
       });
 
+      analytics.trackBookingCreated(created.id, {
+        hasMedia: uploadedMedia.length > 0,
+        mediaCount: uploadedMedia.length,
+        usedSavedVehicle: Boolean(selectedVehicleId),
+      });
       clearDraft();
       toast.success('Đã gửi yêu cầu cứu hộ');
       navigate(`/customer/bookings/${created.id}`, { replace: true });

@@ -8,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   Pencil,
+  ShieldCheck,
   Star,
   User,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Modal, Skeleton } fro
 import { useProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { useVehicles } from '@/features/vehicles/hooks/useVehicles';
 import { useAuthStore } from '@/stores/authStore';
+import { useAnalyticsConsentStore } from '@/stores/analyticsConsentStore';
 import { getRoleLabel, resolveActiveRole } from '@/utils/roles';
 import { RoleSwitchCard } from '../components/RoleSwitchCard';
 import { useCurrentUserProfile } from '../hooks/useCurrentUserProfile';
@@ -36,7 +38,9 @@ export function AccountPage() {
   const { data: vehicles = [] } = useVehicles(isCustomer);
   const { data: providerProfile } = useProviderProfile(isCustomer || isProvider);
 
-  const [infoModal, setInfoModal] = useState<'policy' | 'faq' | null>(null);
+  const [infoModal, setInfoModal] = useState<'policy' | 'faq' | 'privacy' | null>(null);
+  const analyticsConsent = useAnalyticsConsentStore((state) => state.consent);
+  const setAnalyticsConsent = useAnalyticsConsentStore((state) => state.setConsent);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -44,9 +48,9 @@ export function AccountPage() {
     activeRole === 'ADMIN' ? '/admin' : activeRole === 'PROVIDER' ? '/provider' : '/customer';
   const displayName = isProvider
     ? providerProfile?.businessName?.trim() ||
-      profile?.fullName ||
-      sessionUser?.fullName ||
-      'Tài khoản MotoFix'
+    profile?.fullName ||
+    sessionUser?.fullName ||
+    'Tài khoản MotoFix'
     : profile?.fullName || sessionUser?.fullName || 'Tài khoản MotoFix';
   const contactLine = [profile?.phone, profile?.email || sessionUser?.email]
     .filter(Boolean)
@@ -309,6 +313,23 @@ export function AccountPage() {
           </>
         )}
 
+        <button type="button" className={styles.menuItem} onClick={() => setInfoModal('privacy')}>
+          <span className={styles.menuIconBox} aria-hidden="true">
+            <ShieldCheck size={19} />
+          </span>
+          <span className={styles.menuText}>
+            <span className={styles.menuTitle}>Quyền riêng tư &amp; Phân tích</span>
+            <small className={styles.menuDesc}>
+              {analyticsConsent === 'granted'
+                ? 'Đang bật · Đo lường hiệu năng ẩn danh'
+                : analyticsConsent === 'denied'
+                  ? 'Đang tắt · Không gửi dữ liệu phân tích'
+                  : 'Chưa chọn · Nhấn để thiết lập tùy chọn'}
+            </small>
+          </span>
+          <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
+        </button>
+
         <button type="button" className={styles.menuItem} onClick={() => setLogoutOpen(true)}>
           <span className={styles.menuIconBox} aria-hidden="true">
             <LogOut size={19} />
@@ -324,13 +345,54 @@ export function AccountPage() {
       <Modal
         open={Boolean(infoModal)}
         onClose={() => setInfoModal(null)}
-        title={infoModal === 'policy' ? 'Chính sách sử dụng MotoFix' : 'Câu hỏi thường gặp'}
-        footer={<Button onClick={() => setInfoModal(null)}>Đóng</Button>}
+        title={
+          infoModal === 'policy'
+            ? 'Chính sách sử dụng MotoFix'
+            : infoModal === 'privacy'
+              ? 'Quyền riêng tư & Phân tích'
+              : 'Câu hỏi thường gặp'
+        }
+        footer={
+          infoModal === 'privacy' ? (
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <Button
+                type="button"
+                variant={analyticsConsent === 'denied' ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setAnalyticsConsent('denied');
+                  setInfoModal(null);
+                  toast.success('Đã tắt thu thập dữ liệu phân tích.');
+                }}
+              >
+                Tắt phân tích
+              </Button>
+              <Button
+                type="button"
+                variant={analyticsConsent === 'granted' ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setAnalyticsConsent('granted');
+                  setInfoModal(null);
+                  toast.success('Đã bật phân tích ẩn danh.');
+                }}
+              >
+                Cho phép phân tích
+              </Button>
+            </div>
+          ) : (
+            <Button onClick={() => setInfoModal(null)}>Đóng</Button>
+          )
+        }
       >
         {infoModal === 'policy' ? (
           <p>
             MotoFix cam kết bảo mật thông tin tài khoản, phương tiện và lịch sử cứu hộ của khách
             hàng. Mọi thao tác báo giá và thanh toán đều được xác nhận rõ ràng trước khi hoàn tất.
+          </p>
+        ) : infoModal === 'privacy' ? (
+          <p>
+            MotoFix chỉ sử dụng Google Analytics 4 ẩn danh để theo dõi tình trạng ổn định và hiệu
+            năng ứng dụng. Hệ thống tuyệt đối không thu thập email, số điện thoại, tọa độ GPS, địa
+            chỉ, mật khẩu hay token xác thực.
           </p>
         ) : (
           <p>
