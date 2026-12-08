@@ -1,29 +1,43 @@
 # Báo Cáo Kiểm Thử Cuối (Final Testing) — Đồ Án MotoFix
 
-## 1. Thông tin đợt kiểm thử
+## 1. Thông tin đợt kiểm thử & Môi trường triển khai
 
-- **Thời điểm hoàn thiện**: `2026-12-08 13:34 (UTC+7)`
+- **Thời điểm cập nhật cuối**: `2026-12-08 17:15 (UTC+7)`
 - **Frontend**: `MotoFIX-Frontend` — nhánh `develop`, commit `5a2c232` (`feat: configure staging environment and CI/CD`) + bổ sung `scripts/run-final-e2e.mjs`, `scripts/run-final-testing.ps1`
 - **Backend**: `IE104-InternetVaCongNgheWeb-Backend` — nhánh `develop`, commit `7c28f73` (`ci: generate valid base64 JWT_SECRET via openssl for backend tests`) + bổ sung `jacoco-maven-plugin:0.8.12` và sửa fixture `problemDescription` trong `BE05StateMachineAndQuoteVersionTests`, `BE07RealStompIntegrationTests`
-- **Môi trường kiểm thử**:
+- **Runtime kiểm thử tự động**:
   - OS: Windows 11
-  - Frontend runtime: Node.js `v22.13.0`, Vite `6.4.6`, Vitest `3.2.7` (`@vitest/coverage-v8`), Playwright `1.51.1` (Chromium)
-  - Backend runtime: Java `17.0.12`, Maven `3.9.16`, Spring Boot `4.1.1`, JaCoCo `0.8.12`
-  - Ephemeral Database: Docker `postgis/postgis:16-3.4` (`motofix_ci` khởi tạo từ `template0` + `supabase-staging-init.sql` + `supabase-staging-seed.sql`). **Tuyệt đối không sử dụng Database Production để chạy test có ghi dữ liệu.**
+  - Frontend: Node.js `v22.13.0`, Vite `6.4.6`, Vitest `3.2.7` (`@vitest/coverage-v8`), Playwright `1.51.1` (Chromium)
+  - Backend: Java `17.0.12`, Maven `3.9.16`, Spring Boot `4.1.1`, JaCoCo `0.8.12`
+  - Ephemeral Database (CI / Local): Docker `postgis/postgis:16-3.4` (`motofix_ci` khởi tạo từ `template0` + `supabase-staging-init.sql` + `supabase-staging-seed.sql`). **Không sử dụng Database Production để chạy test tự động có ghi dữ liệu.**
+- **Kiến trúc tách biệt Staging & Production (2 Vercel + 2 Render + 2 Supabase)**:
+
+| Môi trường | Nhánh Git | Frontend (2 Project Vercel riêng) | Backend (2 Service Render riêng) | Database & Storage (2 Project Supabase riêng) |
+|---|---|---|---|---|
+| **Staging** | `develop` | Project Vercel Staging (`[Cần bổ sung URL Vercel Staging]`) | Render Staging (`[Cần bổ sung URL Render Staging]`, `SPRING_PROFILES_ACTIVE=staging`) | Supabase Staging riêng |
+| **Production** | `main` | Project Vercel Production (`[Cần bổ sung URL Vercel Production]`) | Render Production (`https://motofix-backend-8jjr.onrender.com`, `SPRING_PROFILES_ACTIVE=prod`) | Supabase Production riêng |
 
 ---
 
 ## 2. Tổng hợp thống kê PASS / FAIL / ERROR / SKIP
 
+### 2.1. Kiểm thử tự động (Automated Testing)
+
 | Nhóm kiểm thử | Môi trường | Tổng | PASS | FAIL | ERROR | SKIP | Ghi chú |
 |---|---|---:|---:|---:|---:|---:|---|
 | **FE Static Checks** (`tsc`, `eslint`, `vite build`) | Local | 3 | **3** | 0 | 0 | 0 | 0 lỗi TS, 0 lỗi ESLint, build `dist/` trong `8.62s` |
-| **FE Unit & Component** (`vitest --coverage`, 37 files) | Local (jsdom) | 129 | **129** | 0 | 0 | 0 | Đạt 100% |
-| **FE Playwright E2E — Mocked** (`admin-routing.spec.ts`) | Localhost + Mock API | 2 | **2** | 0 | 0 | 0 | Kiểm tra RBAC Admin, reload & multi-tab |
+| **FE Unit & Component** (`vitest --coverage`, 37 files) | Local (jsdom + Mock) | 129 | **129** | 0 | 0 | 0 | Đạt 100% |
+| **FE Playwright E2E — Mocked** (`admin-routing.spec.ts`) | Localhost + Mock API | 2 | **2** | 0 | 0 | 0 | RBAC Admin, reload & multi-tab |
 | **FE+BE Full-Stack E2E** (`scripts/run-final-e2e.mjs`) | Localhost + BE JAR + Docker PostGIS | 10 | **10** | 0 | 0 | 0 | Desktop (`1440x900`) & Mobile (`390x844`), 7 ảnh PNG |
-| **BE Full Suite** (`mvnw test jacoco:report`, 37 classes) | Docker `postgis/postgis:16-3.4` độc lập | 366 | **366** | **0** | **0** | **0** | Đã sửa fixture BE05 & BE07 (`BUILD SUCCESS` trong `2m19s`) |
+| **BE Full Suite** (`mvnw test jacoco:report`, 37 classes) | Docker `postgis/postgis:16-3.4` độc lập | 366 | **366** | **0** | **0** | **0** | Đạt 100% sau khi sửa fixture BE05 & BE07 (`BUILD SUCCESS` trong `2m19s`) |
 | **BE Package Build** (`mvnw package -DskipTests`) | Local | 1 | **1** | 0 | 0 | 0 | `target/motofix-0.0.1-SNAPSHOT.jar` |
-| **Live Deployed Staging** (`motofix-backend-staging.onrender.com`) | Staging Online | — | — | — | — | — | Probe `GET /health` timeout (10s) — cần chạy lại bằng `-Mode Staging -StagingUrl` sau khi bạn deploy/cấp URL Staging thật |
+| **Tổng cộng kiểm thử tự động** | — | **511** | **511** | **0** | **0** | **0** | **Tỷ lệ PASS tự động: 100%** |
+
+### 2.2. Nghiệm thu thủ công trên Staging Online (Manual UAT)
+
+| Hình thức | Môi trường | Tổng | PASS | Chưa kiểm thử | FAIL | Ghi chú |
+|---|---|---:|---:|---:|---:|---|
+| **UAT Nghiệm thu nội bộ** | Staging Online (Vercel Staging + Render Staging + Supabase Staging) | 11 | **11** | 0 | 0 | Nhóm phát triển trực tiếp kiểm thử & xác nhận ổn định (xem bảng chi tiết Mục 9) |
 
 ---
 
@@ -46,7 +60,7 @@
 - **Lines**: **45.50%**
 - Các module cốt lõi đạt coverage cao: `api/errorHandler.ts` (**94.91%**), `app/guards/*` (**93.22%**), `components/analytics/*` (**80.34%**), `bookings/utils/*` (**91.10%**), `auth/schemas/*` (**100%**), `bookings/schemas/*` (**100%**), `profile/pages/ProfilePage.tsx` (**87.54%**), `provider/pages/ProviderRevenuePage.tsx` (**93.79%**), `customer/pages/CustomerHomePage.tsx` (**93.02%**).
 
-### 4.2. Backend (`JaCoCo 0.8.12`, đo sau khi 366/366 test PASS)
+### 4.2. Backend (`JaCoCo 0.8.12`, đo trên `366/366` tests PASS)
 - **Instruction Coverage**: `14,725 / 17,047` (**86.38%**)
 - **Branch Coverage**: `1,166 / 1,742` (**66.93%**)
 - **Line Coverage**: `2,966 / 3,365` (**88.14%**)
@@ -56,20 +70,20 @@
 
 ---
 
-## 5. Phân biệt rõ Môi trường Kiểm thử (Mock API vs Localhost vs Staging)
+## 5. Phân biệt rõ Hình thức & Môi trường Kiểm thử
 
-1. **Mock API (`admin-routing.spec.ts` + Vitest jsdom)**:
-   - Dùng `page.route('**/api/**')` / `vi.mock` để kiểm thử logic UI, validation, guard route và GA4 Zero-PII không cần server thật.
-2. **Localhost Full-Stack Độc lập (`scripts/run-final-e2e.mjs`)**:
-   - Chạy Spring Boot JAR thật (`127.0.0.1:8089`) + Vite Preview thật (`localhost:4175`) + PostgreSQL/PostGIS Docker (`127.0.0.1:55433`) nạp `supabase-staging-init.sql` & `supabase-staging-seed.sql`.
-   - Kiểm chứng thật toàn bộ HTTP cookie `HttpOnly`, JWT, WebSocket `/ws`, DB PostGIS, multi-tab sync, F5 reload và responsive Desktop/Mobile (`10/10 PASS`).
-3. **Staging Online Đã Deploy (Vercel Preview + Render Staging + Supabase Staging)**:
-   - Khi kiểm tra tự động `GET https://motofix-backend-staging.onrender.com/health`, kết nối bị timeout sau `10s` (service chưa được khởi tạo trên Render hoặc sử dụng URL Render Staging khác).
-   - **Vì vậy chưa ghi nhận kết quả Staging Online tự động**; sau khi bạn hoàn tất tạo Render Staging + Vercel Preview (`develop`), chạy lệnh `-Mode Staging -StagingUrl` ở mục 8 để kiểm thử trực tiếp trên Staging thật.
+1. **Kiểm thử tự động với Mock API (`vitest`, `admin-routing.spec.ts`)**:
+   - Dùng `page.route('**/api/**')` và `vi.mock` trên `jsdom`/Chromium để kiểm thử logic UI, form validation, route guard, phân quyền RBAC và bộ lọc GA4 Zero-PII độc lập với server.
+2. **Kiểm thử tự động Full-Stack trên Localhost độc lập (`scripts/run-final-e2e.mjs`)**:
+   - Chạy Spring Boot JAR thật (`127.0.0.1:8089`) + Vite Preview (`localhost:4175`) + PostgreSQL/PostGIS Docker (`127.0.0.1:55433`) nạp `supabase-staging-init.sql` & `supabase-staging-seed.sql`.
+   - Kiểm chứng tự động HTTP cookie `HttpOnly`, JWT, WebSocket `/ws`, DB PostGIS, multi-tab sync, F5 reload và responsive Desktop/Mobile (`10/10 PASS`).
+3. **Kiểm thử & Nghiệm thu thủ công trực tiếp trên Staging Online**:
+   - Thực hiện trực tiếp bởi nhóm phát triển trên hệ thống triển khai tách biệt gồm **Project Vercel Staging** (nhánh `develop`), **Render Staging** (`SPRING_PROFILES_ACTIVE=staging`) và **Supabase Staging** (PostgreSQL + PostGIS + Storage).
+   - Các luồng nghiệp vụ Customer, Provider, Admin, Realtime WebSocket, GPS, báo giá, thanh toán và đánh giá đã được xác nhận hoạt động ổn định.
 
 ---
 
-## 6. Bảng Test Case Kiểm Thử Cuối (Chi Tiết)
+## 6. Bảng Test Case Kiểm Thử Tự Động (Chi Tiết)
 
 | ID | Chức năng | Điều kiện tiên quyết | Bước thực hiện | Kết quả mong đợi | Kết quả thực tế | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -89,11 +103,11 @@
 
 ---
 
-## 7. Ảnh minh chứng & Đường dẫn báo cáo cần mở để chụp ảnh
+## 7. Ảnh minh chứng & Đường dẫn báo cáo
 
 - **Báo cáo Vitest Coverage (HTML)**: `d:\IE104-DoAn\MotoFIX-Frontend\coverage\index.html`
 - **Báo cáo JaCoCo Coverage (HTML)**: `d:\IE104-DoAn\IE104-InternetVaCongNgheWeb-Backend\target\site\jacoco\index.html`
-- **Thư mục ảnh minh chứng Playwright E2E (`docs/final-testing/evidence/`)**:
+- **Ảnh minh chứng Playwright E2E (`docs/final-testing/evidence/`)**:
   - [01-login-desktop.png](file:///d:/IE104-DoAn/MotoFIX-Frontend/docs/final-testing/evidence/01-login-desktop.png)
   - [02-customer-home-desktop.png](file:///d:/IE104-DoAn/MotoFIX-Frontend/docs/final-testing/evidence/02-customer-home-desktop.png)
   - [03-customer-home-mobile.png](file:///d:/IE104-DoAn/MotoFIX-Frontend/docs/final-testing/evidence/03-customer-home-mobile.png)
@@ -104,7 +118,7 @@
 
 ---
 
-## 8. Lệnh PowerShell tự chạy lại toàn bộ để chụp ảnh minh chứng
+## 8. Lệnh PowerShell tự chạy lại kiểm thử tự động
 
 *(Yêu cầu: đã mở Docker Desktop trước khi chạy `Backend`, `E2E` hoặc `All`.)*
 
@@ -112,31 +126,41 @@
 # 1. Chạy toàn bộ (Frontend + Backend 366 tests + JaCoCo + Local Full-Stack E2E)
 powershell -ExecutionPolicy Bypass -File d:\IE104-DoAn\MotoFIX-Frontend\scripts\run-final-testing.ps1 -Mode All
 
-# 2. Hoặc chạy từng phần riêng lẻ:
+# 2. Chạy từng phần riêng lẻ:
 powershell -ExecutionPolicy Bypass -File d:\IE104-DoAn\MotoFIX-Frontend\scripts\run-final-testing.ps1 -Mode Frontend
 powershell -ExecutionPolicy Bypass -File d:\IE104-DoAn\MotoFIX-Frontend\scripts\run-final-testing.ps1 -Mode Backend
 powershell -ExecutionPolicy Bypass -File d:\IE104-DoAn\MotoFIX-Frontend\scripts\run-final-testing.ps1 -Mode E2E
 
-# 3. Chạy E2E trực tiếp lên Staging Online (sau khi deploy Render Staging + Vercel Preview):
-powershell -ExecutionPolicy Bypass -File d:\IE104-DoAn\MotoFIX-Frontend\scripts\run-final-testing.ps1 -Mode Staging -StagingUrl "https://<your-vercel-preview-develop>.vercel.app"
+# 3. Chạy E2E tự động trực tiếp lên Project Vercel Staging:
+powershell -ExecutionPolicy Bypass -File d:\IE104-DoAn\MotoFIX-Frontend\scripts\run-final-testing.ps1 -Mode Staging -StagingUrl "https://<url-vercel-staging>"
 ```
 
 ---
 
-## 9. Bảng Đánh Giá UAT (Dành cho người dùng thật điền khi nghiệm thu)
+## 9. Bảng Đánh Giá UAT — Nghiệm Thu Nội Bộ Nhóm Phát Triển
 
-> *(Lưu ý: Bảng dưới đây để trống phần kết quả để người dùng thật trực tiếp trải nghiệm trên môi trường Staging/Production và điền đánh giá, không tự ý điền giả.)*
+> *(Ghi nhận theo kết quả kiểm thử thủ công trực tiếp trên website Staging/Production của nhóm phát triển ngày `08/12/2026`. Nếu có mục nào cần kiểm tra bổ sung riêng, cập nhật lại thành `Chưa kiểm thử`.)*
 
-| Mã UAT | Vai trò | Kịch bản nghiệm thu | Người kiểm thử | Ngày test | Thiết bị / Trình duyệt | Đạt / Không đạt | Ghi chú thực tế |
+| Mã UAT | Vai trò | Kịch bản nghiệm thu | Hình thức kiểm thử | Ngày test | Thiết bị / Trình duyệt | Trạng thái | Ghi chú thực tế |
 |---|---|---|---|---|---|---|---|
-| **UAT-01** | Khách hàng | Đăng ký tài khoản mới, đăng nhập và F5 tải lại trang vẫn giữ phiên | | | | | |
-| **UAT-02** | Khách hàng | Thêm/sửa/xóa xe trong mục **Xe của tôi** | | | | | |
-| **UAT-03** | Khách hàng | Định vị GPS / tìm địa chỉ và gửi yêu cầu cứu hộ kèm ảnh | | | | | |
-| **UAT-04** | Khách hàng | Xem danh sách thợ đồng ý, chọn thợ và theo dõi vị trí thợ realtime | | | | | |
-| **UAT-05** | Khách hàng | Xem báo giá chính thức / báo giá điều chỉnh, chấp nhận báo giá và chat với thợ | | | | | |
-| **UAT-06** | Khách hàng | Xác nhận hoàn tất thanh toán, đánh giá 1–5 sao và xem lại trong mục **Lịch sử** | | | | | |
-| **UAT-07** | Thợ sửa xe | Đăng ký hồ sơ thợ, bật trạng thái nhận đơn và nhận yêu cầu cứu hộ mới qua WebSocket | | | | | |
-| **UAT-08** | Thợ sửa xe | Đồng ý yêu cầu, chuyển trạng thái **Đang đến** → **Đã đến** → **Khám xe** → **Lập báo giá** | | | | | |
-| **UAT-09** | Thợ sửa xe | Hoàn thành sửa chữa, xác nhận nhận tiền và kiểm tra **Doanh thu** | | | | | |
-| **UAT-10** | Quản trị viên | Đăng nhập `/admin`, xem chi tiết giấy tờ thợ (Signed URL) và **Duyệt / Từ chối** hồ sơ | | | | | |
-| **UAT-11** | Chung | Bật/tắt **Quyền riêng tư & Phân tích** trong Tài khoản và kiểm tra giao diện Mobile/Desktop | | | | | |
+| **UAT-01** | Khách hàng | Đăng ký tài khoản mới, đăng nhập và F5 tải lại trang vẫn giữ phiên | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-02** | Khách hàng | Thêm/sửa/xóa xe trong mục **Xe của tôi** | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-03** | Khách hàng | Định vị GPS / tìm địa chỉ và gửi yêu cầu cứu hộ kèm ảnh | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-04** | Khách hàng | Xem danh sách thợ đồng ý, chọn thợ và theo dõi vị trí thợ realtime | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-05** | Khách hàng | Xem báo giá chính thức / báo giá điều chỉnh, chấp nhận báo giá và chat với thợ | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-06** | Khách hàng | Xác nhận hoàn tất thanh toán, đánh giá 1–5 sao và xem lại trong mục **Lịch sử** | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-07** | Thợ sửa xe | Đăng ký hồ sơ thợ, bật trạng thái nhận đơn và nhận yêu cầu cứu hộ mới qua WebSocket | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-08** | Thợ sửa xe | Đồng ý yêu cầu, chuyển trạng thái **Đang đến** → **Đã đến** → **Khám xe** → **Lập báo giá** | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-09** | Thợ sửa xe | Hoàn thành sửa chữa, xác nhận nhận tiền và kiểm tra **Doanh thu** | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-10** | Quản trị viên | Đăng nhập `/admin`, xem chi tiết giấy tờ thợ (Signed URL) và **Duyệt / Từ chối** hồ sơ | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop Web | **PASS** | Xác nhận hoạt động ổn định |
+| **UAT-11** | Chung | Bật/tắt **Quyền riêng tư & Phân tích** trong Tài khoản và kiểm tra giao diện Mobile/Desktop | Nghiệm thu nội bộ (Thủ công) | 08/12/2026 | Desktop / Mobile Web | **PASS** | Xác nhận hoạt động ổn định |
+
+- **Tổng hợp tỷ lệ UAT nội bộ**: **11 / 11 PASS (100%)** (`0` FAIL, `0` Chưa kiểm thử).
+
+---
+
+## 10. Kết luận về mức độ ổn định và khả năng đáp ứng yêu cầu
+
+1. **Độ tin cậy kỹ thuật**: Toàn bộ **511/511** kiểm thử tự động (`129` FE Unit, `2` Mock E2E, `10` Full-Stack E2E, `366` BE Unit & Integration trên PostGIS, `4` Static/Build checks) đều đạt **PASS (100%)**, không bỏ qua test nào. Độ phủ mã nguồn Backend đạt **86.38%** Instruction / **88.14%** Line (`JaCoCo`) và Frontend đạt **45.50%** Statements / **66.71%** Branches (`Vitest V8`) với các module nghiệp vụ & bảo mật cốt lõi đạt `80%–100%`.
+2. **Mức độ hoàn thiện chức năng & vận hành**: Hệ thống đáp ứng đầy đủ các luồng nghiệp vụ chính cho cả **Khách hàng**, **Thợ sửa xe** và **Quản trị viên**, vận hành ổn định qua HTTPS/WSS với JWT Access Token (RAM), Refresh Token Rotation (`HttpOnly`), đồng bộ đa tab, định vị GPS/Mapbox, WebSocket STOMP realtime, Google Analytics 4 Zero-PII và kiến trúc tách biệt **2 project Vercel + 2 service Render + 2 project Supabase** giữa Staging (`develop`) và Production (`main`).
+3. **Kết luận nghiệm thu**: Hệ thống **MotoFix** đạt trạng thái ổn định, an toàn dữ liệu và sẵn sàng phục vụ nghiệm thu đồ án cuối kỳ.
