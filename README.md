@@ -1,121 +1,163 @@
 # MotoFIX Frontend
 
-Ứng dụng Frontend chính thức của hệ thống cứu hộ xe máy lưu động **MotoFix**, xây dựng bằng React 19 + TypeScript + Vite.
+Ứng dụng web (SPA) chính thức của hệ thống **MotoFix — Nền tảng gọi cứu hộ & sửa chữa xe máy lưu động theo thời gian thực**, được xây dựng bằng **React 19 + TypeScript + Vite**.
 
-## Yêu cầu môi trường
+---
 
-- **Node.js**: 22 LTS hoặc 24 LTS (`npm` đi kèm)
-- **Backend**: `IE104-InternetVaCongNgheWeb-Backend` (Spring Boot) chạy tại `http://localhost:8080` khi phát triển
-- **Database & Storage**: Supabase (kết nối hoàn toàn qua Spring Boot Backend; Frontend không giữ service role key hoặc truy cập DB trực tiếp)
+## 1. Giới thiệu & Chức năng chính
 
-## Cài đặt & Cấu hình môi trường
+**Mục tiêu:** Kết nối nhanh chóng người đi xe máy gặp sự cố trên đường với thợ sửa xe gần nhất theo vị trí GPS, minh bạch quy trình khám xe — báo giá — sửa chữa — thanh toán và đánh giá chất lượng.
 
-```bash
-npm install
-cp .env.example .env
-```
+### Chức năng theo 3 vai trò
+- **Khách hàng (`CUSTOMER`)**:
+  - Đăng ký, đăng nhập, quên/đặt lại mật khẩu qua email, quản lý hồ sơ cá nhân & phương tiện (**Xe của tôi**).
+  - Chọn vị trí cứu hộ bằng GPS trình duyệt hoặc tìm kiếm/kéo thả ghim trên bản đồ **Mapbox**, tải ảnh/video sự cố.
+  - Gửi yêu cầu cứu hộ theo bán kính mở rộng 3 vòng (`3 km` → `6 km` → `10 km`), xem danh sách thợ đồng ý kèm khoảng cách & ETA từ Mapbox, chọn thợ.
+  - Theo dõi vị trí thợ realtime trên bản đồ (`PROVIDER_EN_ROUTE`), chat trực tiếp với thợ qua WebSocket STOMP, duyệt báo giá chính thức & báo giá điều chỉnh (`v1`, `v2`...), xem lịch sử đơn và đánh giá 1–5 sao (trong 168 giờ).
+- **Thợ sửa xe (`PROVIDER`)**:
+  - Đăng ký hồ sơ cơ sở, tải giấy tờ xác minh (CCCD & GPKD) lên kho riêng tư Supabase, cập nhật tọa độ & bán kính phục vụ.
+  - Bật/tắt trạng thái sẵn sàng nhận đơn (yêu cầu GPS mới `<= 300s` và độ chính xác `<= 200m`), nhận offer mới realtime qua WebSocket.
+  - Xác nhận **Đồng ý / Từ chối**, cập nhật trạng thái **Đang đến** → **Đã đến** → **Khám xe & Lập báo giá** → **Điều chỉnh / Rollback báo giá** → **Hoàn thành** → **Xác nhận thanh toán**, theo dõi thống kê **Doanh thu** và đánh giá khách hàng.
+- **Quản trị viên (`ADMIN`)**:
+  - Theo dõi Dashboard tổng quan và xét duyệt hồ sơ thợ chờ duyệt (`PENDING`) kèm xem giấy tờ qua **Signed URL** ngắn hạn (`120s`).
+- **Bảo mật, Realtime & Phân tích**:
+  - Lưu Access Token JWT trong bộ nhớ RAM (Zustand), duy trì phiên qua cookie `HttpOnly` (`motofix_refresh`) có rotation, đồng bộ đăng nhập/đăng xuất đa tab qua `BroadcastChannel`.
+  - Tích hợp **Google Analytics 4 (GA4)** chuẩn Consent Mode v2, Zero-PII (không gửi email, SĐT, GPS, địa chỉ, biển số, token) và tự chặn môi trường `localhost` / `test` / `staging`.
 
-Vite tự động phân tách biến môi trường theo mode:
+---
 
-- `.env.development` (chỉ chứa default không nhạy cảm cho `npm run dev`): `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M=1000`.
-- `.env.production` (chỉ chứa default không nhạy cảm cho `npm run build`): `VITE_API_BASE_URL=/api`, `VITE_WS_URL=/ws`, `VITE_API_TIMEOUT_MS=15000`, `VITE_MAPBOX_GEOCODING_PERMANENT=false`, `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M=100`.
-- `.env` / `.env.*.local` (bị ignore bởi Git): dùng để khai báo `VITE_MAPBOX_ACCESS_TOKEN` cục bộ. **Không** đặt `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M=1000` vào `.env` để tránh ghi đè ngưỡng `100m` của production build.
+## 2. Công nghệ & Cấu trúc thư mục
 
-Chi tiết các biến môi trường:
-
-| Biến                                         | Dev mặc định            | Production mặc định | Ghi chú                                                                                              |
-| -------------------------------------------- | ----------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL`                          | `/api`                  | `/api`              | Same-origin qua proxy (`localhost:8080` ở dev, Nginx ở prod)                                         |
-| `VITE_API_TIMEOUT_MS`                        | `15000`                 | `15000`             | Timeout request Axios (ms)                                                                           |
-| `VITE_WS_URL`                                | `/ws`                   | `/ws`               | Tự động nâng cấp thành `wss://<host>/ws` trên HTTPS                                                  |
-| `VITE_API_PROXY_TARGET`                      | `http://localhost:8080` | —                   | Chỉ dùng cho `vite dev` và `vite preview`                                                            |
-| `VITE_WS_PROXY_TARGET`                       | `http://localhost:8080` | —                   | Chỉ dùng cho `vite dev` và `vite preview`                                                            |
-| `VITE_MAPBOX_ACCESS_TOKEN`                   | `pk.*`                  | `pk.*`              | **Chỉ dùng public token `pk.*`**, giới hạn Allowed URLs trên Mapbox Dashboard                        |
-| `VITE_MAPBOX_GEOCODING_PERMANENT`            | `false`                 | `false`             | Temporary Geocoding (`100.000` req/tháng miễn phí). `permanent=true` yêu cầu gói trả phí trên Mapbox |
-| `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M`      | `1000`                  | `100`               | Khớp cấu hình `PROVIDER_LOCATION_MAX_ACCURACY_M` ở Backend                                           |
-| `VITE_SUPPORT_HOTLINE` / `EMAIL` / `ADDRESS` | —                       | —                   | Thông tin hỗ trợ công khai hiển thị ở footer                                                         |
-| `VITE_GA_MEASUREMENT_ID`                     | `""`                    | `G-...`             | Google Analytics 4 Measurement ID (tùy chọn; tự động tắt ở localhost, test và staging)               |
-| `VITE_GA_ENABLE_IN_DEV`                      | `false`                 | `false`             | Chỉ bật `true` khi cần test GA4 DebugView trên môi trường local                                      |
-| `VITE_GA_DEBUG`                              | `false`                 | `false`             | Bật `true` để gắn `debug_mode=true` gửi vào GA4 DebugView                                            |
-| `VITE_GA_ALLOWED_HOSTS`                      | `""`                    | `""`                | Danh sách domain production cho phép gửi GA4 (phân tách dấu phẩy, tùy chọn)                          |
-
-## Lệnh phát triển, Build, Preview & Kiểm thử
-
-```bash
-# 1. Chạy development server (http://localhost:5173)
-npm run dev
-
-# 2. Kiểm tra chất lượng code
-npm run typecheck
-npm run lint
-npm run format:check
-
-# 3. Chạy unit & component tests (Vitest)
-npm run test
-
-# 4. Build production (sinh thư mục dist/, sourcemap=false)
-npm run build
-
-# 5. Chạy thử production build cục bộ có proxy /api và /ws tới Backend
-npm run preview -- --port 4173 --strictPort
-
-# 6. Chạy End-to-End tests (Playwright, cần Backend đang chạy)
-npm run test:e2e
-
-# Chạy E2E JWT expiry với Backend khởi động bằng JWT_EXPIRATION=15000
-E2E_WS_EXPIRY=1 npx playwright test tests/e2e/phase04-ws-expiry.spec.ts tests/e2e/phase07-ws-expiry.spec.ts
-```
-
-## Kiến trúc triển khai Production
-
-Khuyến nghị triển khai **same-origin reverse proxy** (xem mẫu đầy đủ tại `deploy/nginx.conf.example`):
+- **Core**: React `19.0.0`, TypeScript `5.8.2`, Vite `6.2.4`, React Router DOM `7.4.1`
+- **State & Data**: TanStack React Query `5.71.1`, Zustand `5.0.3`, React Hook Form `7.55.0` + Zod `3.25.76`
+- **Network & Realtime**: Axios `1.8.4`, `@stomp/stompjs` `7.1.1`, Mapbox GL JS `3.36.1`, Sonner `2.0.2`
+- **Kiểm thử**: Vitest `3.1.1` + `@vitest/coverage-v8`, Testing Library, Playwright `1.51.1`
 
 ```text
-Browser
-   ↓ HTTPS / WSS
-Reverse Proxy (Nginx / Caddy / Ingress)
-   ├── /*     → Static SPA dist/ (SPA fallback /index.html + cache immutable cho /assets/)
-   ├── /api/* → Spring Boot (:8080)
-   └── /ws    → Spring Boot WebSocket (:8080, Upgrade + Connection: upgrade, timeout >= 3600s)
-                  ↓
-             Supabase (PostgreSQL + Private/Public Storage)
+MotoFIX-Frontend/
+├── .github/workflows/ci.yml        # GitHub Actions CI (typecheck, lint, vitest, build)
+├── docs/
+│   ├── diagrams/                   # Thư mục lưu sơ đồ kiến trúc / UI / Use Case
+│   └── final-testing/              # Báo cáo Final Testing & ảnh minh chứng E2E
+├── scripts/
+│   ├── run-final-e2e.mjs           # Script Playwright E2E Desktop & Mobile
+│   └── run-final-testing.ps1       # Script chạy lại Unit/Integration/Coverage/E2E/Build
+├── src/
+│   ├── api/                        # httpClient (refresh lock, CSRF), errorHandler, queryClient
+│   ├── app/                        # providers, router, guards (ProtectedRoute, RoleRoute...)
+│   ├── components/                 # UI primitives, Mapbox map, Analytics banner/tracker
+│   ├── config/                     # Cấu hình Mapbox & thông tin hỗ trợ
+│   ├── features/                   # admin, auth, bookings, chat, customer, media, notifications, profile, provider, vehicles
+│   ├── hooks/                      # useWebSocket, useDialogA11y
+│   ├── layouts/                    # AppShell, AuthLayout, CustomerLayout, ProviderLayout, AdminLayout, FlowLayout
+│   ├── services/                   # analytics.ts (GA4), wsClient.ts (STOMP), mapboxGeocoding.ts
+│   ├── stores/                     # authStore.ts, analyticsConsentStore.ts
+│   ├── types/ & utils/             # TypeScript contracts & helpers (timezone, roles, safeUrl)
+└── tests/
+    ├── unit/                       # 37 file unit & component test (Vitest)
+    ├── e2e/                        # Playwright E2E specs (admin-routing, phase01..phase10)
+    └── tools/                      # FixtureTool.java (hỗ trợ dữ liệu E2E)
 ```
 
-### Lưu ý bảo mật & vận hành
+---
 
-- **Cookie & CORS**:
-  - Với kiến trúc **same-origin**, cấu hình mặc định của Backend (`auth.refresh.cookie.secure=true`, `SameSite=Lax`, `HttpOnly`, header CSRF `X-MotoFix-CSRF: 1`) hoạt động trực tiếp mà không cần nới lỏng CORS cross-site.
-  - Nếu triển khai Frontend và Backend khác domain, bắt buộc cấu hình Backend `AUTH_CORS_ALLOWED_ORIGINS=<https://frontend-domain>`, `AUTH_REFRESH_COOKIE_SECURE=true`, và `AUTH_REFRESH_COOKIE_SAME_SITE=None` để trình duyệt gửi được cookie `motofix_refresh` cho `/api/auth/refresh`.
-- **Source maps**: `vite.config.ts` đặt `build.sourcemap = false` để không lộ mã nguồn TypeScript trên môi trường production.
-- **Giấy tờ xác minh thợ**: Mọi giấy tờ (`provider-documents/...`) tải qua `POST /api/providers/documents` và xem qua Signed URL ngắn hạn theo yêu cầu; không lưu vào `localStorage`/`sessionStorage`, không tự động tải URL ngoài chưa xác minh.
-- **Mapbox Geocoding**: Giữ `VITE_MAPBOX_GEOCODING_PERMANENT=false` trừ khi tài khoản Mapbox đã bật quyền Permanent Geocoding (tránh lỗi `429 RATE_LIMIT_EXCEEDED` và vi phạm điều khoản lưu trữ kết quả Temporary Geocoding).
-- **Google Analytics 4 (GA4)**:
-  - Quản lý Measurement ID qua `VITE_GA_MEASUREMENT_ID` và nạp `gtag.js` động sau khi người dùng đồng ý qua banner quyền riêng tư (có thể bật/tắt lại trong mục **Tài khoản -> Quyền riêng tư & Phân tích**).
-  - Tự động chặn gửi dữ liệu trên `localhost`, `127.0.0.1`, môi trường `test`, và các domain `staging` / `preview` trừ khi bật `VITE_GA_ENABLE_IN_DEV=true`.
-  - Áp dụng bộ lọc Zero-PII: không gửi email, số điện thoại, GPS, địa chỉ, biển số xe, mật khẩu, JWT hay nội dung bình luận; URL chứa UUID/ID được chuẩn hóa thành `:id`.
-  - Theo dõi các sự kiện: `page_view`, `sign_up`, `login`, `search`, `booking_created`, `provider_selected`, `quote_accepted`, `booking_completed`, `payment_completed`, `review_submitted`, `app_error`.
-  - Để kiểm tra cục bộ với GA4 DebugView: đặt `VITE_GA_MEASUREMENT_ID=G-...`, `VITE_GA_ENABLE_IN_DEV=true`, `VITE_GA_DEBUG=true` trong `.env.local`, đồng ý trên banner quyền riêng tư và mở **Admin -> DebugView** trên Google Analytics.
+## 3. Yêu cầu môi trường phát triển (Windows)
 
-## Cập nhật phiên bản & Rollback
+- **Node.js**: `22 LTS` (khuyến nghị, đi kèm `npm`)
+- **Java & Docker** *(khi chạy kèm Backend / E2E cục bộ)*: JDK `17` và Docker Desktop
+- **Trình duyệt**: Chromium (cài qua `npx playwright install chromium` nếu chạy E2E)
 
-1. Build bản mới và kiểm tra smoke:
-   ```bash
-   npm ci && npm run typecheck && npm run lint && npm run test && npm run build
-   ```
-2. Lưu bản phát hành theo thư mục phiên bản (ví dụ `/var/www/motofix/releases/<tag>/dist`) và trỏ symlink `/var/www/motofix/current -> releases/<tag>`.
-3. Reload Nginx (`nginx -t && systemctl reload nginx`). Do `index.html` có `Cache-Control: no-cache`, người dùng tải ngay bundle hash mới nhất.
-4. **Rollback khẩn cấp**: trỏ symlink `/var/www/motofix/current` về thư mục release ổn định trước đó và chạy `systemctl reload nginx`.
+---
 
-## Môi trường Staging (`develop`), Vercel Preview & CI/CD
+## 4. Cài đặt, Cấu hình ENV & Chạy Local (Windows PowerShell)
 
-- **Quy trình nhánh**:
-  - `develop` → triển khai **Staging** (Vercel Preview + Render Staging + Supabase Staging).
-  - `main` → triển khai **Production** (Vercel Production + Render Production + Supabase Production).
-- **Tách API/WebSocket khỏi `vercel.json`**:
-  - `vercel.json` không còn hardcode rewrite `/api/*` về Backend Production; chỉ giữ SPA fallback và cache headers.
-  - Cấu hình `VITE_API_BASE_URL` và `VITE_WS_URL` riêng cho **Production** và **Preview (`develop`)** trong Vercel Project Settings (tham khảo `.env.staging.example`).
-- **Bảo vệ GA4 trên Staging**:
-  - Để trống `VITE_GA_MEASUREMENT_ID` trên Vercel Preview; đồng thời `src/services/analytics.ts` tự chặn các domain `staging`, `preview`, `dev`, `test` và URL preview có `-git-`.
-- **GitHub Actions CI**:
-  - Workflow `.github/workflows/ci.yml` tự động chạy `npm ci`, `npm run typecheck`, `npm run lint`, `npx vitest run --maxWorkers=2`, và `npm run build` khi `push` hoặc `pull_request` vào `main` và `develop`.
-- Xem hướng dẫn đầy đủ cho cả FE/BE tại `IE104-InternetVaCongNgheWeb-Backend/docs/motofix/staging-and-cicd.md`.
+```powershell
+# 1. Clone repository Frontend & Backend (cùng thư mục gốc)
+git clone https://github.com/anh785/MotoFIX-Frontend.git
+git clone https://github.com/qtrong0205/IE104-InternetVaCongNgheWeb-Backend.git
+
+# 2. Cài đặt dependencies Frontend
+cd MotoFIX-Frontend
+npm ci
+
+# 3. Tạo file .env từ mẫu (không commit .env lên Git)
+Copy-Item .env.example .env
+
+# 4. Chạy development server (http://localhost:5173)
+npm run dev
+```
+
+### Biến môi trường chính (`.env.example`, `.env.staging.example`)
+
+| Biến | Dev mặc định | Production | Staging (Vercel Preview) | Ghi chú |
+|---|---|---|---|---|
+| `VITE_API_BASE_URL` | `/api` | `https://motofix-backend-8jjr.onrender.com/api` *(hoặc `/api` qua proxy)* | `https://<render-staging>.onrender.com/api` | URL gốc REST API |
+| `VITE_WS_URL` | `/ws` | `wss://motofix-backend-8jjr.onrender.com/ws` | `wss://<render-staging>.onrender.com/ws` | Endpoint WebSocket STOMP |
+| `VITE_API_PROXY_TARGET` | `http://localhost:8080` | — | — | Chỉ dùng cho `vite dev` / `vite preview` |
+| `VITE_MAPBOX_ACCESS_TOKEN` | `pk.*` | `pk.*` (scope Production) | `pk.*` (scope Staging) | **Chỉ dùng public token `pk.*`** |
+| `VITE_MAPBOX_GEOCODING_PERMANENT` | `false` | `false` | `false` | Tránh lỗi `429` trên Free Tier |
+| `VITE_PROVIDER_LOCATION_MAX_ACCURACY_M` | `1000` (`.env.development`) | `200` | `200` | Khớp `PROVIDER_LOCATION_MAX_ACCURACY_M` Backend |
+| `VITE_GA_MEASUREMENT_ID` | `""` | `G-...` | **Để trống** | Chặn gửi Staging traffic vào GA4 Production |
+
+> **Lưu ý:** Backend chạy tại `http://localhost:8080` cần cấu hình kết nối **Supabase**, **Storage** (`booking-images`, `booking-videos`, `provider-documents`), **Mapbox** và **SMTP** theo hướng dẫn trong [README Backend](../IE104-InternetVaCongNgheWeb-Backend/README.md).
+
+---
+
+## 5. Liên kết Hệ thống & Tài khoản Demo
+
+### 5.1. Liên kết GitHub, Production & Staging
+
+MotoFix tách biệt hoàn toàn **2 project Vercel** (Production gắn `main`, Staging gắn `develop`), **2 service Render** và **2 project Supabase** riêng biệt:
+
+| Thành phần | Production (`main`) | Staging (`develop`) |
+|---|---|---|
+| **GitHub Frontend** | https://github.com/anh785/MotoFIX-Frontend (nhánh `main`) | https://github.com/anh785/MotoFIX-Frontend (nhánh `develop`) |
+| **GitHub Backend** | https://github.com/qtrong0205/IE104-InternetVaCongNgheWeb-Backend (nhánh `main`) | https://github.com/qtrong0205/IE104-InternetVaCongNgheWeb-Backend (nhánh `develop`) |
+| **Vercel Frontend** | `[Cần bổ sung URL Vercel Production]` | `[Cần bổ sung URL Vercel Staging]` |
+| **Render Backend** | `https://motofix-backend-8jjr.onrender.com` | `[Cần bổ sung URL Render Staging]` |
+| **Supabase Project** | Project Production riêng | Project Staging riêng (`supabase-staging-init.sql`) |
+
+### 5.2. Bảng tài khoản Demo phục vụ nghiệm thu
+
+| Vai trò | Môi trường | Email | Mật khẩu | Ghi chú |
+|---|---|---|---|---|
+| **Customer** | Staging (`develop`) | `customer@staging.motofix.test` | `Staging@123` | Khởi tạo từ `supabase-staging-seed.sql`, kèm xe mẫu |
+| **Provider** | Staging (`develop`) | `provider@staging.motofix.test` | `Staging@123` | Hồ sơ đã `APPROVED`, sẵn sàng nhận đơn |
+| **Admin** | Staging (`develop`) | `admin@staging.motofix.test` | `Staging@123` | Quản trị & duyệt hồ sơ thợ |
+| **Customer / Provider / Admin** | Production (`main`) | `[Cần bổ sung tài khoản Production đã xác minh]` | `[Không lưu mật khẩu thật trên Git]` | Cung cấp riêng cho giảng viên nếu test trên Production |
+
+---
+
+## 6. Kiểm thử, Coverage, E2E & Build
+
+```powershell
+# Kiểm tra TypeScript & ESLint
+npm run typecheck
+npm run lint
+
+# Chạy toàn bộ Unit & Component tests + đo V8 Code Coverage
+npx vitest run --maxWorkers=2 --coverage
+
+# Build Production (dist/, sourcemap=false)
+npm run build
+
+# Chạy toàn bộ quy trình Final Testing (FE + BE 366 tests + JaCoCo + Full-Stack E2E)
+powershell -ExecutionPolicy Bypass -File scripts/run-final-testing.ps1 -Mode All
+
+# Chạy E2E trực tiếp lên Staging Online (sau khi deploy)
+powershell -ExecutionPolicy Bypass -File scripts/run-final-testing.ps1 -Mode Staging -StagingUrl "https://<your-vercel-staging-url>"
+```
+
+- **Báo cáo kiểm thử cuối & Bảng UAT**: [FINAL_TESTING_REPORT.md](docs/final-testing/FINAL_TESTING_REPORT.md)
+- **Thư mục sơ đồ**: [docs/diagrams/README.md](docs/diagrams/README.md)
+
+---
+
+## 7. Quy trình GitHub Actions CI/CD, Nhánh & Release
+
+- **CI Frontend** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): Tự động chạy khi `push` hoặc `pull_request` vào `main` và `develop` (`npm ci` → `typecheck` → `lint` → `vitest run` → `vite build`).
+- **Phân nhánh**: Phát triển trên `feature/*` → PR vào `develop` (kiểm thử **Staging**) → PR từ `develop` vào `main` (phát hành **Production**).
+- **Release Tag**: Sau khi merge `develop` vào `main`, tạo tag `v1.0.0` (`git tag -a v1.0.0 -m "MotoFix v1.0.0"` && `git push origin v1.0.0`).
+- Xem chi tiết triển khai, bảo vệ nhánh & xử lý sự cố tại repo Backend:
+  - [staging-and-cicd.md](../IE104-InternetVaCongNgheWeb-Backend/docs/motofix/staging-and-cicd.md)
+  - [troubleshooting.md](../IE104-InternetVaCongNgheWeb-Backend/docs/motofix/troubleshooting.md)
