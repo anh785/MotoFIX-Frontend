@@ -105,3 +105,17 @@ Reverse Proxy (Nginx / Caddy / Ingress)
 2. Lưu bản phát hành theo thư mục phiên bản (ví dụ `/var/www/motofix/releases/<tag>/dist`) và trỏ symlink `/var/www/motofix/current -> releases/<tag>`.
 3. Reload Nginx (`nginx -t && systemctl reload nginx`). Do `index.html` có `Cache-Control: no-cache`, người dùng tải ngay bundle hash mới nhất.
 4. **Rollback khẩn cấp**: trỏ symlink `/var/www/motofix/current` về thư mục release ổn định trước đó và chạy `systemctl reload nginx`.
+
+## Môi trường Staging (`develop`), Vercel Preview & CI/CD
+
+- **Quy trình nhánh**:
+  - `develop` → triển khai **Staging** (Vercel Preview + Render Staging + Supabase Staging).
+  - `main` → triển khai **Production** (Vercel Production + Render Production + Supabase Production).
+- **Tách API/WebSocket khỏi `vercel.json`**:
+  - `vercel.json` không còn hardcode rewrite `/api/*` về Backend Production; chỉ giữ SPA fallback và cache headers.
+  - Cấu hình `VITE_API_BASE_URL` và `VITE_WS_URL` riêng cho **Production** và **Preview (`develop`)** trong Vercel Project Settings (tham khảo `.env.staging.example`).
+- **Bảo vệ GA4 trên Staging**:
+  - Để trống `VITE_GA_MEASUREMENT_ID` trên Vercel Preview; đồng thời `src/services/analytics.ts` tự chặn các domain `staging`, `preview`, `dev`, `test` và URL preview có `-git-`.
+- **GitHub Actions CI**:
+  - Workflow `.github/workflows/ci.yml` tự động chạy `npm ci`, `npm run typecheck`, `npm run lint`, `npx vitest run --maxWorkers=2`, và `npm run build` khi `push` hoặc `pull_request` vào `main` và `develop`.
+- Xem hướng dẫn đầy đủ cho cả FE/BE tại `IE104-InternetVaCongNgheWeb-Backend/docs/motofix/staging-and-cicd.md`.
