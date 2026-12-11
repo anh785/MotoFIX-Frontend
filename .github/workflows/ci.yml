@@ -44,3 +44,43 @@ jobs:
           VITE_MAPBOX_ACCESS_TOKEN: ""
           VITE_GA_MEASUREMENT_ID: ""
         run: npm run build
+
+  e2e:
+    name: Playwright Mock E2E
+    needs: frontend-ci
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build production bundle for preview
+        env:
+          VITE_API_BASE_URL: /api
+          VITE_WS_URL: /ws
+          VITE_MAPBOX_ACCESS_TOKEN: ""
+          VITE_GA_MEASUREMENT_ID: ""
+        run: npm run build
+
+      - name: Run Playwright Mock E2E tests
+        run: npx playwright test tests/e2e/admin-routing.spec.ts
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-results
+          path: test-results/
+          retention-days: 7
