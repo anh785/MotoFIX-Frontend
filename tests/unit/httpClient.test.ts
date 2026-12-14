@@ -4,7 +4,13 @@ import {
   type AxiosAdapter,
   type InternalAxiosRequestConfig,
 } from 'axios';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  resetErrorNotificationState,
+  SERVER_WAKING_UP_MESSAGE,
+  SERVER_WAKING_UP_TOAST_ID,
+} from '@/api/errorHandler';
 import { httpClient, registerHttpSessionCallbacks } from '@/api/httpClient';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -14,6 +20,7 @@ describe('httpClient', () => {
   beforeEach(() => {
     useAuthStore.getState().clearSession();
     registerHttpSessionCallbacks({});
+    resetErrorNotificationState();
   });
 
   afterEach(() => {
@@ -305,5 +312,71 @@ describe('httpClient', () => {
     });
     // Must not retry under the new role/session
     expect(callCount).toBe(prevCalls + 1);
+  });
+
+  it('notifies Render waking up once across concurrent 503 and timeout errors without affecting 500', async () => {
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockImplementation(() => '');
+    const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/health-timeout') {
+        throw new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED', config);
+      }
+      if (config.url === '/health-503') {
+        throw new AxiosError('Service Unavailable', 'ERR_BAD_RESPONSE', config, undefined, {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: new AxiosHeaders(),
+          config,
+          data: {},
+        });
+      }
+      throw new AxiosError('Internal Server Error', 'ERR_BAD_RESPONSE', config, undefined, {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: new AxiosHeaders(),
+        config,
+        data: { message: 'Internal server error' },
+      });
+    };
+
+    httpClient.defaults.adapter = mockAdapter;
+
+    const results = await Promise.allSettled([
+      httpClient.get('/health-503'),
+      httpClient.get('/health-timeout'),
+      httpClient.get('/health-500'),
+    ]);
+
+    expect(results[0].status).toBe('rejected');
+    expect(results[1].status).toBe('rejected');
+    expect(results[2].status).toBe('rejected');
+
+    if (results[0].status === 'rejected') {
+      expect(results[0].reason).toMatchObject({
+        status: 503,
+        isServerWakingUp: true,
+        message: SERVER_WAKING_UP_MESSAGE,
+      });
+    }
+    if (results[1].status === 'rejected') {
+      expect(results[1].reason).toMatchObject({
+        status: 0,
+        isTimeout: true,
+        isServerWakingUp: true,
+        message: SERVER_WAKING_UP_MESSAGE,
+      });
+    }
+    if (results[2].status === 'rejected') {
+      expect(results[2].reason).toMatchObject({
+        status: 500,
+        isServerWakingUp: false,
+        message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
+      });
+    }
+
+    expect(toastErrorSpy).toHaveBeenCalledTimes(1);
+    expect(toastErrorSpy).toHaveBeenCalledWith(SERVER_WAKING_UP_MESSAGE, {
+      id: SERVER_WAKING_UP_TOAST_ID,
+      duration: 8000,
+    });
   });
 });

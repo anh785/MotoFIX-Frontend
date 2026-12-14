@@ -1,6 +1,6 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { toast } from 'sonner';
-import { ApiError, normalizeApiError } from './errorHandler';
+import { ApiError, normalizeApiError, notifyApiError } from './errorHandler';
 import { clearPrivateQueryCache } from './queryClient';
 import {
   broadcastSessionCleared,
@@ -291,6 +291,10 @@ httpClient.interceptors.response.use(
     }
 
     const apiError = normalizeApiError(error);
+    if (!apiError.isCanceled && apiError.isServerWakingUp) {
+      notifyApiError(apiError);
+    }
+
     if (
       !apiError.isCanceled &&
       (apiError.isTimeout || apiError.isNetworkError || apiError.status >= 500)
