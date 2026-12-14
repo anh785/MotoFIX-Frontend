@@ -2,6 +2,25 @@ import axios, { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import type { BackendErrorResponse } from '@/types/auth';
 
+export const SERVER_WAKING_UP_MESSAGE =
+  'Máy chủ Render đang ngủ đông. Vui lòng đợi 2–3 phút để hệ thống khởi động rồi thử lại.';
+export const SERVER_WAKING_UP_TOAST_ID = 'api-err-render-waking-up';
+const SERVER_WAKING_UP_TOAST_COOLDOWN_MS = 8_000;
+
+let lastServerWakingUpNotifiedAt = 0;
+
+export function resetErrorNotificationState(): void {
+  lastServerWakingUpNotifiedAt = 0;
+}
+
+function isRenderWakingUpStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export interface ApiErrorInit {
   status: number;
   message: string;
@@ -11,6 +30,7 @@ export interface ApiErrorInit {
   isNetworkError?: boolean;
   isTimeout?: boolean;
   isCanceled?: boolean;
+  isServerWakingUp?: boolean;
 }
 
 export class ApiError extends Error {
@@ -21,6 +41,7 @@ export class ApiError extends Error {
   readonly isNetworkError: boolean;
   readonly isTimeout: boolean;
   readonly isCanceled: boolean;
+  readonly isServerWakingUp: boolean;
 
   constructor(init: ApiErrorInit) {
     super(init.message);
@@ -32,6 +53,7 @@ export class ApiError extends Error {
     this.isNetworkError = Boolean(init.isNetworkError);
     this.isTimeout = Boolean(init.isTimeout);
     this.isCanceled = Boolean(init.isCanceled);
+    this.isServerWakingUp = Boolean(init.isServerWakingUp);
   }
 }
 
@@ -176,6 +198,10 @@ function defaultMessageForStatus(status: number): string {
       return 'Dung lượng tệp tải lên vượt quá giới hạn cho phép.';
     case 429:
       return 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.';
+    case 502:
+    case 503:
+    case 504:
+      return SERVER_WAKING_UP_MESSAGE;
     default:
       if (status >= 500) {
         return 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.';
@@ -198,11 +224,24 @@ export function normalizeApiError(error: unknown): ApiError {
   }
 
   if (error instanceof AxiosError) {
-    if (error.code === 'ECONNABORTED' || error.message.toLowerCase().includes('timeout')) {
+    if (
+      error.code === 'ECONNABORTED' ||
+      error.code === 'ETIMEDOUT' ||
+      error.message.toLowerCase().includes('timeout')
+    ) {
+      if (isBrowserOffline()) {
+        return new ApiError({
+          status: 0,
+          message: 'Mất kết nối tới máy chủ. Vui lòng kiểm tra đường truyền mạng.',
+          isNetworkError: true,
+        });
+      }
+
       return new ApiError({
         status: 0,
-        message: 'Yêu cầu quá thời gian phản hồi. Vui lòng thử lại.',
+        message: SERVER_WAKING_UP_MESSAGE,
         isTimeout: true,
+        isServerWakingUp: true,
       });
     }
 
@@ -220,9 +259,11 @@ export function normalizeApiError(error: unknown): ApiError {
     const retryAfter = rawRetryAfter ? Number(rawRetryAfter) : undefined;
 
     if (status >= 500) {
+      const wakingUp = isRenderWakingUpStatus(status);
       return new ApiError({
         status,
-        message: defaultMessageForStatus(status),
+        message: wakingUp ? SERVER_WAKING_UP_MESSAGE : defaultMessageForStatus(status),
+        isServerWakingUp: wakingUp,
       });
     }
 
@@ -257,6 +298,18 @@ export function normalizeApiError(error: unknown): ApiError {
 export function notifyApiError(error: unknown, fallbackMessage?: string): ApiError {
   const apiError = normalizeApiError(error);
   if (apiError.isCanceled) {
+    return apiError;
+  }
+
+  if (apiError.isServerWakingUp) {
+    const now = Date.now();
+    if (now - lastServerWakingUpNotifiedAt >= SERVER_WAKING_UP_TOAST_COOLDOWN_MS) {
+      lastServerWakingUpNotifiedAt = now;
+      toast.error(SERVER_WAKING_UP_MESSAGE, {
+        id: SERVER_WAKING_UP_TOAST_ID,
+        duration: SERVER_WAKING_UP_TOAST_COOLDOWN_MS,
+      });
+    }
     return apiError;
   }
 
