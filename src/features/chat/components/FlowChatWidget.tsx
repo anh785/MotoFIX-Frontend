@@ -5,28 +5,54 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type KeyboardEvent,
 } from 'react';
-import { ArrowDown, Lock, MessageSquare, Send, WifiOff, X } from 'lucide-react';
+import {
+  ArrowDown,
+  Film,
+  ImagePlus,
+  Loader2,
+  Lock,
+  MessageSquare,
+  Phone,
+  Send,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { normalizeApiError } from '@/api/errorHandler';
 import { Button, Skeleton } from '@/components/ui';
 import {
   canReadBookingChat,
   canSendBookingChat,
   isBookingChatReadOnly,
 } from '@/features/bookings/utils/bookingRules';
+import { MediaLightbox } from '@/features/media/components/MediaLightbox';
 import { useAuthStore } from '@/stores/authStore';
 import type { ActiveBooking } from '@/types/booking';
+import type { ChatMediaType, ChatMessageResponse } from '@/types/chat';
 import { cn } from '@/utils/cn';
 import { resolveActiveRole } from '@/utils/roles';
-import { CHAT_MAX_LENGTH } from '../api/chatApi';
-import { useBookingChat, useSendChatMessage } from '../hooks/useBookingChat';
+import {
+  CHAT_MAX_LENGTH,
+  getChatMessageMediaUrlApi,
+  uploadChatMediaApi,
+} from '../api/chatApi';
+import {
+  useBookingChat,
+  useBookingChatContact,
+  useSendChatMessage,
+} from '../hooks/useBookingChat';
 import { ensureChatStoreTabSync, useChatStore } from '../services/chatStore';
 import {
   formatChatDateDivider,
   formatChatTime,
   getChatDateKey,
-  validateChatDraft,
+  sanitizePhoneForDial,
+  validateChatMediaFile,
+  validateChatSubmission,
 } from '../utils/chatMessages';
 import { useNotificationStore } from '@/features/notifications/store/notificationStore';
 import styles from './FlowChatWidget.module.css';
@@ -39,6 +65,123 @@ export interface FlowChatWidgetProps {
 
 const NEAR_BOTTOM_PX = 72;
 
+interface PendingChatMedia {
+  file: File;
+  mediaType: ChatMediaType;
+  previewUrl: string;
+  progress: number;
+  status: 'ready' | 'uploading' | 'uploaded' | 'error';
+  uploadedPath?: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
+  error?: string;
+}
+
+function formatMediaSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function ChatMessageMedia({
+  bookingId,
+  msg,
+  onOpenImage,
+}: {
+  bookingId: string;
+  msg: ChatMessageResponse;
+  onOpenImage: (url: string, label: string) => void;
+}) {
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(msg.mediaUrl ?? null);
+  const [loadingUrl, setLoadingUrl] = useState(false);
+  const [urlError, setUrlError] = useState(false);
+  const refreshedOnceRef = useRef(false);
+
+  useEffect(() => {
+    if (msg.mediaUrl) {
+      setResolvedUrl(msg.mediaUrl);
+      setUrlError(false);
+    }
+  }, [msg.mediaUrl]);
+
+  const fetchSignedUrl = useCallback(async () => {
+    if (!msg.mediaType) return;
+    setLoadingUrl(true);
+    setUrlError(false);
+    try {
+      const res = await getChatMessageMediaUrlApi(bookingId, msg.id);
+      setResolvedUrl(res.url);
+    } catch {
+      setUrlError(true);
+    } finally {
+      setLoadingUrl(false);
+    }
+  }, [bookingId, msg.id, msg.mediaType]);
+
+  useEffect(() => {
+    if (msg.mediaType && !resolvedUrl && !loadingUrl && !urlError) {
+      void fetchSignedUrl();
+    }
+  }, [msg.mediaType, resolvedUrl, loadingUrl, urlError, fetchSignedUrl]);
+
+  const handleMediaLoadError = () => {
+    if (!refreshedOnceRef.current) {
+      refreshedOnceRef.current = true;
+      void fetchSignedUrl();
+      return;
+    }
+    setUrlError(true);
+  };
+
+  if (!msg.mediaType) return null;
+  const hasCaption = Boolean(msg.message && msg.message.trim());
+
+  return (
+    <div className={cn(styles.bubbleMediaWrap, !hasCaption && styles.bubbleMediaWrapOnly)}>
+      {loadingUrl && !resolvedUrl ? (
+        <div className={styles.mediaLoadingBox}>
+          <Loader2 size={14} className="animate-spin" />
+          <span>Đang tải {msg.mediaType === 'VIDEO' ? 'video' : 'ảnh'}...</span>
+        </div>
+      ) : urlError || !resolvedUrl ? (
+        <button
+          type="button"
+          className={styles.pendingRetryBtn}
+          onClick={() => {
+            refreshedOnceRef.current = false;
+            void fetchSignedUrl();
+          }}
+        >
+          Không tải được {msg.mediaType === 'VIDEO' ? 'video' : 'ảnh'} · Nhấn để thử lại
+        </button>
+      ) : msg.mediaType === 'VIDEO' ? (
+        <video
+          src={resolvedUrl}
+          className={styles.bubbleVideo}
+          controls
+          playsInline
+          preload="metadata"
+          onError={handleMediaLoadError}
+        />
+      ) : (
+        <button
+          type="button"
+          className={styles.bubbleImageBtn}
+          onClick={() => onOpenImage(resolvedUrl, `Ảnh từ ${msg.senderName}`)}
+          aria-label="Xem ảnh toàn màn hình"
+        >
+          <img
+            src={resolvedUrl}
+            alt="Ảnh đính kèm trong tin nhắn"
+            className={styles.bubbleImage}
+            loading="lazy"
+            onError={handleMediaLoadError}
+          />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidgetProps) {
   const user = useAuthStore((state) => state.user);
   const activeRole = resolveActiveRole(user) ?? role;
@@ -49,9 +192,13 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
   const [draft, setDraft] = useState('');
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [olderPrependedSeq, setOlderPrependedSeq] = useState(0);
+  const [pendingMedia, setPendingMedia] = useState<PendingChatMedia | null>(null);
+  const [mediaPickError, setMediaPickError] = useState<string | null>(null);
+  const [lightboxItem, setLightboxItem] = useState<{ url: string; label: string } | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const prevLastMsgIdRef = useRef<string | null>(null);
   const olderSeqCounterRef = useRef(0);
   const pendingScrollRestoreRef = useRef<{
@@ -164,13 +311,26 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
   } = useBookingChat(booking, canRead, isOpen);
 
   const { sendMessage, isSending, sendError, clearSendError } = useSendChatMessage(booking.id);
+  const contactQuery = useBookingChatContact(booking.id, isOpen && canSend);
+
+  useEffect(() => {
+    return () => {
+      if (pendingMedia?.previewUrl) {
+        URL.revokeObjectURL(pendingMedia.previewUrl);
+      }
+    };
+  }, [pendingMedia?.previewUrl]);
 
   const resolvedCounterpart = useMemo(() => {
     if (counterpartLabel) return counterpartLabel;
+    if (contactQuery.data?.counterpartName) return contactQuery.data.counterpartName;
     const other = messages.find((m) => m.senderId !== userId);
     if (other?.senderName) return other.senderName;
     return role === 'CUSTOMER' ? 'Thợ sửa xe phụ trách' : 'Khách hàng';
-  }, [counterpartLabel, messages, userId, role]);
+  }, [counterpartLabel, contactQuery.data?.counterpartName, messages, userId, role]);
+
+  const dialPhone = sanitizePhoneForDial(contactQuery.data?.counterpartPhone);
+  const canDial = Boolean(canSend && contactQuery.data?.canCall && dialPhone);
 
   const scrollToBottom = useCallback(() => {
     const el = listRef.current;
@@ -252,16 +412,100 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
     return null;
   }
 
+  const clearPendingMedia = () => {
+    setPendingMedia(null);
+    setMediaPickError(null);
+  };
+
+  const handleSelectMediaFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    if (!file) return;
+    setMediaPickError(null);
+    clearSendError();
+
+    const check = validateChatMediaFile(file);
+    if (!check.valid) {
+      setMediaPickError(check.message);
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setPendingMedia({
+      file,
+      mediaType: check.mediaType,
+      previewUrl,
+      progress: 0,
+      status: 'ready',
+    });
+  };
+
   const handleSubmit = async () => {
-    if (!canSend || isSending) return;
-    const check = validateChatDraft(draft);
+    if (!canSend || isSending || pendingMedia?.status === 'uploading') return;
+    const hasMedia = Boolean(pendingMedia);
+    const check = validateChatSubmission(draft, hasMedia);
     if (!check.valid) {
       await sendMessage(draft);
       return;
     }
-    const ok = await sendMessage(draft);
+
+    let uploadedPath = pendingMedia?.uploadedPath;
+    let uploadedMime = pendingMedia?.mimeType;
+    let uploadedSize = pendingMedia?.fileSizeBytes;
+    let uploadedType = pendingMedia?.mediaType;
+
+    if (pendingMedia && !uploadedPath) {
+      setPendingMedia((prev) =>
+        prev ? { ...prev, status: 'uploading', progress: 0, error: undefined } : prev,
+      );
+      try {
+        const uploaded = await uploadChatMediaApi(booking.id, pendingMedia.file, (pct) => {
+          setPendingMedia((prev) => (prev ? { ...prev, progress: pct } : prev));
+        });
+        uploadedPath = uploaded.mediaPath;
+        uploadedMime = uploaded.mimeType;
+        uploadedSize = uploaded.fileSizeBytes;
+        uploadedType = uploaded.mediaType;
+        setPendingMedia((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'uploaded',
+                progress: 100,
+                uploadedPath,
+                mimeType: uploadedMime,
+                fileSizeBytes: uploadedSize,
+                error: undefined,
+              }
+            : prev,
+        );
+      } catch (err) {
+        const apiErr = normalizeApiError(err);
+        setPendingMedia((prev) =>
+          prev ? { ...prev, status: 'error', error: apiErr.message } : prev,
+        );
+        return;
+      }
+    }
+
+    const ok = await sendMessage(
+      uploadedPath
+        ? {
+            message: check.trimmed,
+            mediaPath: uploadedPath,
+            mediaType: uploadedType,
+            mediaMimeType: uploadedMime,
+            mediaSizeBytes: uploadedSize,
+          }
+        : check.trimmed,
+    );
+
     if (ok) {
       setDraft('');
+      setPendingMedia(null);
+      setMediaPickError(null);
       requestAnimationFrame(() => {
         scrollToBottom();
         inputRef.current?.focus();
@@ -318,14 +562,41 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
                 <span className={styles.headerSub}>{resolvedCounterpart}</span>
               </div>
             </div>
-            <button
-              type="button"
-              className={styles.closeBtn}
-              aria-label="Đóng trò chuyện"
-              onClick={() => setIsOpen(false)}
-            >
-              <X size={18} />
-            </button>
+            <div className={styles.headerActions}>
+              {canSend &&
+                (canDial && dialPhone ? (
+                  <a
+                    href={`tel:${dialPhone}`}
+                    className={styles.callBtn}
+                    title={`Gọi ${resolvedCounterpart}`}
+                    aria-label={`Gọi ${resolvedCounterpart}`}
+                  >
+                    <Phone size={14} />
+                    <span>Gọi</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.callBtn}
+                    title="Gọi điện"
+                    aria-label="Gọi điện"
+                    onClick={() =>
+                      toast.info('Đối phương chưa có số điện thoại liên hệ hợp lệ.')
+                    }
+                  >
+                    <Phone size={14} />
+                    <span>Gọi</span>
+                  </button>
+                ))}
+              <button
+                type="button"
+                className={styles.closeBtn}
+                aria-label="Đóng trò chuyện"
+                onClick={() => setIsOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
           </header>
 
           {wsStatus !== 'connected' && (
@@ -413,7 +684,12 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
                           )}
                           <div className={cn(styles.bubbleRow, isMe && styles.bubbleRowMe)}>
                             <div className={cn(styles.bubble, isMe && styles.bubbleMe)}>
-                              {msg.message}
+                              <ChatMessageMedia
+                                bookingId={booking.id}
+                                msg={msg}
+                                onOpenImage={(url, label) => setLightboxItem({ url, label })}
+                              />
+                              {msg.message ? <span>{msg.message}</span> : null}
                             </div>
                             <span className={styles.bubbleMeta}>
                               {isMe ? 'Bạn' : msg.senderName} · {formatChatTime(msg.createdAt)}
@@ -451,13 +727,85 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
                 void handleSubmit();
               }}
             >
-              {sendError && (
+              {(sendError || mediaPickError) && (
                 <div className={styles.composerError} role="alert">
-                  {sendError}
+                  {mediaPickError || sendError}
                 </div>
               )}
 
+              {pendingMedia && (
+                <div className={styles.pendingMediaBar}>
+                  {pendingMedia.mediaType === 'IMAGE' ? (
+                    <img
+                      src={pendingMedia.previewUrl}
+                      alt={pendingMedia.file.name}
+                      className={styles.pendingMediaThumb}
+                    />
+                  ) : (
+                    <div className={styles.pendingMediaVideoBadge}>
+                      <Film size={18} />
+                    </div>
+                  )}
+                  <div className={styles.pendingMediaMeta}>
+                    <span className={styles.pendingMediaName}>{pendingMedia.file.name}</span>
+                    <span className={styles.pendingMediaSub}>
+                      {pendingMedia.status === 'uploading'
+                        ? `Đang tải lên ${pendingMedia.progress}%...`
+                        : pendingMedia.status === 'error'
+                          ? pendingMedia.error || 'Tải lên thất bại'
+                          : formatMediaSize(pendingMedia.file.size)}
+                    </span>
+                    {pendingMedia.status === 'uploading' && (
+                      <div className={styles.pendingMediaProgressTrack}>
+                        <div
+                          className={styles.pendingMediaProgressFill}
+                          style={{ width: `${pendingMedia.progress}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div className={styles.pendingMediaActions}>
+                    {pendingMedia.status === 'error' && (
+                      <button
+                        type="button"
+                        className={styles.pendingRetryBtn}
+                        onClick={() => void handleSubmit()}
+                      >
+                        Thử lại
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.pendingRemoveBtn}
+                      aria-label="Xóa tệp đính kèm"
+                      disabled={pendingMedia.status === 'uploading' || isSending}
+                      onClick={clearPendingMedia}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+                hidden
+                onChange={handleSelectMediaFile}
+              />
+
               <div className={styles.composerRow}>
+                <button
+                  type="button"
+                  className={styles.attachBtn}
+                  title="Đính kèm ảnh hoặc video"
+                  aria-label="Đính kèm ảnh hoặc video"
+                  disabled={isSending || pendingMedia?.status === 'uploading'}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <ImagePlus size={17} />
+                </button>
                 <textarea
                   ref={inputRef}
                   className={styles.input}
@@ -470,14 +818,14 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
                     if (sendError) clearSendError();
                   }}
                   onKeyDown={handleKeyDown}
-                  disabled={isSending}
+                  disabled={isSending || pendingMedia?.status === 'uploading'}
                 />
                 <button
                   type="submit"
                   className={styles.sendBtn}
                   title="Gửi tin nhắn"
                   aria-label="Gửi tin nhắn"
-                  disabled={isSending}
+                  disabled={isSending || pendingMedia?.status === 'uploading'}
                 >
                   <Send size={16} />
                 </button>
@@ -492,6 +840,15 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
             </form>
           ) : null}
         </section>
+      )}
+
+      {lightboxItem && (
+        <MediaLightbox
+          items={[{ url: lightboxItem.url, type: 'IMAGE', label: lightboxItem.label }]}
+          index={0}
+          onSelect={() => {}}
+          onClose={() => setLightboxItem(null)}
+        />
       )}
     </>
   );

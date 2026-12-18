@@ -10,6 +10,7 @@ import {
   Navigation,
   Radar,
   Search,
+  Share2,
   Star,
   Wrench,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
 import { Avatar, Badge, Button, ConfirmDialog, Modal, Skeleton } from '@/components/ui';
+import { shareRescueLocation } from '@/features/bookings/utils/navigationLinks';
 import { parseBackendDateTime } from '@/features/provider/utils/offerFormat';
 import {
   useBookingOffers,
@@ -288,6 +290,19 @@ export function BookingSearchingPage({
     }
   };
 
+  const handleShareLocation = async () => {
+    const result = await shareRescueLocation({
+      address: booking.address,
+      latitude: booking.latitude,
+      longitude: booking.longitude,
+    });
+    if (result === 'copied') {
+      toast.success('Đã sao chép vị trí cứu hộ vào bộ nhớ tạm.');
+    } else if (result === 'error') {
+      toast.error('Không thể chia sẻ vị trí lúc này.');
+    }
+  };
+
   return (
     <FlowLayout
       title="Đang tìm thợ"
@@ -390,13 +405,22 @@ export function BookingSearchingPage({
                     <ClipboardList size={15} aria-hidden="true" />
                     <span>Yêu cầu của bạn</span>
                   </b>
-                  <button
-                    type="button"
-                    className={styles.inlineBtnLink}
-                    onClick={() => setSummaryOpen(true)}
-                  >
-                    Xem lại <ChevronRight size={14} />
-                  </button>
+                  <div className={styles.sheetBookingActions}>
+                    <button
+                      type="button"
+                      className={styles.inlineBtnLink}
+                      onClick={() => void handleShareLocation()}
+                    >
+                      <Share2 size={13} aria-hidden="true" /> Chia sẻ vị trí
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.inlineBtnLink}
+                      onClick={() => setSummaryOpen(true)}
+                    >
+                      Xem lại <ChevronRight size={14} />
+                    </button>
+                  </div>
                 </div>
                 <p className={styles.sheetBookingDesc}>
                   {vehicleTitle} · {booking.problemDescription}
@@ -427,14 +451,24 @@ export function BookingSearchingPage({
                     <Radar size={15} aria-hidden="true" />
                     <span>
                       Vòng {currentRound}/3 ({currentRadiusKm} km)
+                      {booking.currentRoundCandidatesCount != null
+                        ? ` · Lượt này: ${booking.currentRoundCandidatesCount} thợ`
+                        : ''}
                     </span>
                   </span>
-                  {nextRadiusKm != null && remainingWaitSec != null && remainingWaitSec > 0 && (
+                  {nextRadiusKm != null && remainingWaitSec != null && remainingWaitSec > 0 ? (
                     <span className={styles.countdownBadge}>
                       <Clock size={13} aria-hidden="true" />
                       <span>Mở rộng sau {formatCountdown(remainingWaitSec)}</span>
                     </span>
-                  )}
+                  ) : nextRadiusKm != null &&
+                    booking.canSearchAgain &&
+                    booking.currentRoundCandidatesCount != null &&
+                    booking.currentRoundCandidatesCount < 5 ? (
+                    <span className={styles.instantExpandBadge}>
+                      Dưới 5 thợ · Có thể mở rộng ngay
+                    </span>
+                  ) : null}
                 </div>
 
                 {offers.length === 0 && nextRadiusKm != null && (

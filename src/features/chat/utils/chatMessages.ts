@@ -1,9 +1,18 @@
 import { parseBackendDateTime } from '@/features/provider/utils/offerFormat';
-import type { ChatMessageResponse } from '@/types/chat';
+import type { ChatMediaType, ChatMessageResponse } from '@/types/chat';
 import { CHAT_MAX_LENGTH } from '../api/chatApi';
 
+export const CHAT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const CHAT_MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const ALLOWED_VIDEO_MIME = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
+const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
+const ALLOWED_VIDEO_EXT = /\.(mp4|mov|webm)$/i;
+
 export type ChatValidationResult =
-  { valid: true; trimmed: string } | { valid: false; error: string };
+  | { valid: true; trimmed: string }
+  | { valid: false; error: string };
 
 export function validateChatDraft(raw: string): ChatValidationResult {
   const trimmed = raw.trim();
@@ -17,6 +26,73 @@ export function validateChatDraft(raw: string): ChatValidationResult {
     };
   }
   return { valid: true, trimmed };
+}
+
+export function validateChatSubmission(raw: string, hasMedia: boolean): ChatValidationResult {
+  const trimmed = raw.trim();
+  if (!hasMedia && !trimmed) {
+    return { valid: false, error: 'Nội dung tin nhắn không được để trống.' };
+  }
+  if (trimmed.length > CHAT_MAX_LENGTH) {
+    return {
+      valid: false,
+      error: `Nội dung tin nhắn không được vượt quá ${CHAT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự.`,
+    };
+  }
+  return { valid: true, trimmed };
+}
+
+export type ChatMediaValidationResult =
+  | { valid: true; mediaType: ChatMediaType }
+  | { valid: false; message: string };
+
+export function validateChatMediaFile(file: {
+  name: string;
+  type: string;
+  size: number;
+}): ChatMediaValidationResult {
+  const mime = (file.type || '').toLowerCase();
+  const isImage = ALLOWED_IMAGE_MIME.has(mime) || (!mime && ALLOWED_IMAGE_EXT.test(file.name));
+  const isVideo = ALLOWED_VIDEO_MIME.has(mime) || (!mime && ALLOWED_VIDEO_EXT.test(file.name));
+
+  if (isImage) {
+    if (file.size <= 0) {
+      return { valid: false, message: 'Tệp ảnh bị trống.' };
+    }
+    if (file.size > CHAT_MAX_IMAGE_BYTES) {
+      return { valid: false, message: 'Ảnh vượt quá giới hạn tối đa 5 MB.' };
+    }
+    return { valid: true, mediaType: 'IMAGE' };
+  }
+
+  if (isVideo) {
+    if (file.size <= 0) {
+      return { valid: false, message: 'Tệp video bị trống.' };
+    }
+    if (file.size > CHAT_MAX_VIDEO_BYTES) {
+      return { valid: false, message: 'Video vượt quá giới hạn tối đa 50 MB.' };
+    }
+    return { valid: true, mediaType: 'VIDEO' };
+  }
+
+  return {
+    valid: false,
+    message: 'Chỉ hỗ trợ ảnh (JPG, PNG, WebP tối đa 5 MB) hoặc video (MP4, MOV, WebM tối đa 50 MB).',
+  };
+}
+
+export function sanitizePhoneForDial(phone?: string | null): string | null {
+  if (!phone) return null;
+  const cleaned = phone.trim().replace(/[^+\d]/g, '');
+  return cleaned.length >= 6 ? cleaned : null;
+}
+
+export function getChatMessagePreviewText(msg: Pick<ChatMessageResponse, 'message' | 'mediaType'>): string {
+  const trimmed = (msg.message ?? '').trim();
+  if (trimmed) return trimmed;
+  if (msg.mediaType === 'VIDEO') return '[Video]';
+  if (msg.mediaType === 'IMAGE') return '[Hình ảnh]';
+  return '';
 }
 
 /**

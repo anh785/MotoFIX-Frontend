@@ -1,8 +1,12 @@
 import { httpClient } from '@/api/httpClient';
 import type {
+  ChatContactResponse,
+  ChatMediaUrlResponse,
   ChatMessagePageResponse,
   ChatMessageResponse,
   RawChatMessagePageResponse,
+  SendChatMessagePayload,
+  UploadChatMediaResponse,
 } from '@/types/chat';
 
 export const CHAT_PAGE_SIZE = 50;
@@ -59,10 +63,60 @@ export async function getBookingMessagesApi(
 
 export async function sendBookingMessageApi(
   bookingId: string,
-  message: string,
+  payload: string | SendChatMessagePayload,
 ): Promise<ChatMessageResponse> {
-  const response = await httpClient.post<ChatMessageResponse>(`/bookings/${bookingId}/messages`, {
-    message,
-  });
+  const body: SendChatMessagePayload =
+    typeof payload === 'string' ? { message: payload } : payload;
+  const response = await httpClient.post<ChatMessageResponse>(
+    `/bookings/${bookingId}/messages`,
+    body,
+  );
+  return response.data;
+}
+
+export async function getBookingChatContactApi(
+  bookingId: string,
+  signal?: AbortSignal,
+): Promise<ChatContactResponse> {
+  const response = await httpClient.get<ChatContactResponse>(
+    `/bookings/${bookingId}/chat/contact`,
+    { signal },
+  );
+  return response.data;
+}
+
+export async function uploadChatMediaApi(
+  bookingId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<UploadChatMediaResponse> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await httpClient.post<UploadChatMediaResponse>(
+    `/bookings/${bookingId}/chat/media`,
+    formData,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120_000,
+      onUploadProgress: (event) => {
+        if (!onProgress || !event.total) return;
+        const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        onProgress(pct);
+      },
+    },
+  );
+  return response.data;
+}
+
+export async function getChatMessageMediaUrlApi(
+  bookingId: string,
+  messageId: string,
+  signal?: AbortSignal,
+): Promise<ChatMediaUrlResponse> {
+  const response = await httpClient.get<ChatMediaUrlResponse>(
+    `/bookings/${bookingId}/messages/${messageId}/media-url`,
+    { signal },
+  );
   return response.data;
 }

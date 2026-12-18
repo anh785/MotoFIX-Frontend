@@ -6,12 +6,17 @@ import { useWebSocketStatus } from '@/hooks/useWebSocket';
 import { wsClient } from '@/services/wsClient';
 import { useAuthStore } from '@/stores/authStore';
 import type { ActiveBooking } from '@/types/booking';
-import type { ChatHistoryCache, ChatMessageResponse } from '@/types/chat';
+import type { ChatHistoryCache, ChatMessageResponse, SendChatMessagePayload } from '@/types/chat';
 import { resolveActiveRole } from '@/utils/roles';
-import { CHAT_PAGE_SIZE, getBookingMessagesApi, sendBookingMessageApi } from '../api/chatApi';
+import {
+  CHAT_PAGE_SIZE,
+  getBookingChatContactApi,
+  getBookingMessagesApi,
+  sendBookingMessageApi,
+} from '../api/chatApi';
 import { useChatStore } from '../services/chatStore';
 import { broadcastChatMessageSync } from '../services/chatTabSync';
-import { mergeChatMessages, validateChatDraft } from '../utils/chatMessages';
+import { mergeChatMessages, validateChatSubmission } from '../utils/chatMessages';
 
 export interface FetchLatestHistoryResult {
   cache: ChatHistoryCache;
@@ -286,6 +291,20 @@ export function useBookingChat(
   };
 }
 
+export function useBookingChatContact(bookingId: string | undefined, enabled: boolean) {
+  const status = useAuthStore((state) => state.status);
+  const user = useAuthStore((state) => state.user);
+  const activeRole = resolveActiveRole(user);
+
+  return useQuery({
+    queryKey: ['bookings', user?.id ?? 'anon', activeRole ?? 'NONE', bookingId ?? 'none', 'chatContact'],
+    queryFn: ({ signal }) => getBookingChatContactApi(bookingId as string, signal),
+    enabled: status === 'authenticated' && Boolean(user?.id) && Boolean(bookingId) && enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
 export function useSendChatMessage(bookingId: string | undefined) {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -294,15 +313,26 @@ export function useSendChatMessage(bookingId: string | undefined) {
   const [sendError, setSendError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: async (rawText: string) => {
+    mutationFn: async (payload: string | SendChatMessagePayload) => {
       if (!bookingId) {
         throw new Error('Không xác định được đơn cứu hộ.');
       }
-      const validation = validateChatDraft(rawText);
+      if (typeof payload === 'string') {
+        const validation = validateChatSubmission(payload, false);
+        if (!validation.valid) {
+          throw new Error(validation.error);
+        }
+        return sendBookingMessageApi(bookingId, validation.trimmed);
+      }
+      const hasMedia = Boolean(payload.mediaPath);
+      const validation = validateChatSubmission(payload.message ?? '', hasMedia);
       if (!validation.valid) {
         throw new Error(validation.error);
       }
-      return sendBookingMessageApi(bookingId, validation.trimmed);
+      return sendBookingMessageApi(bookingId, {
+        ...payload,
+        message: validation.trimmed,
+      });
     },
     onSuccess: (created: ChatMessageResponse) => {
       setSendError(null);
@@ -369,11 +399,13 @@ export function useSendChatMessage(bookingId: string | undefined) {
   });
 
   const sendMessage = useCallback(
-    async (rawText: string): Promise<boolean> => {
+    async (payload: string | SendChatMessagePayload): Promise<boolean> => {
       if (sendingRef.current || mutation.isPending) {
         return false;
       }
-      const validation = validateChatDraft(rawText);
+      const rawText = typeof payload === 'string' ? payload : (payload.message ?? '');
+      const hasMedia = typeof payload !== 'string' && Boolean(payload.mediaPath);
+      const validation = validateChatSubmission(rawText, hasMedia);
       if (!validation.valid) {
         setSendError(validation.error);
         return false;
@@ -381,7 +413,11 @@ export function useSendChatMessage(bookingId: string | undefined) {
       sendingRef.current = true;
       setSendError(null);
       try {
-        await mutation.mutateAsync(validation.trimmed);
+        const finalPayload =
+          typeof payload === 'string'
+            ? validation.trimmed
+            : { ...payload, message: validation.trimmed };
+        await mutation.mutateAsync(finalPayload);
         return true;
       } catch {
         return false;

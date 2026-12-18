@@ -38,6 +38,10 @@ import {
   useBookingRoute,
 } from '@/features/bookings/hooks/useBookingTracking';
 import {
+  buildGoogleMapsDirectionsUrl,
+  canShowProviderDirections,
+} from '@/features/bookings/utils/navigationLinks';
+import {
   canProviderCancelBooking,
   canProviderCompleteBooking,
   canProviderRollbackQuote,
@@ -343,6 +347,15 @@ export function ProviderJobDetailPage() {
   const allChecklistChecked =
     acceptedItems.length > 0 && checkedItemIds.length === acceptedItems.length;
 
+  const handleOpenDirections = () => {
+    const url = buildGoogleMapsDirectionsUrl(booking.latitude, booking.longitude);
+    if (!url) {
+      toast.error('Chưa có tọa độ hợp lệ để chỉ đường.');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className={styles.pageWrap}>
       <BookingFlowHeader booking={booking} role="PROVIDER" />
@@ -449,16 +462,29 @@ export function ProviderJobDetailPage() {
               onRefreshRoute={() => void routeQuery.refreshRoute()}
             />
 
-            <Button
-              type="button"
-              size="lg"
-              fullWidth
-              loading={enRouteMutation.isPending}
-              leftIcon={<Navigation size={16} />}
-              onClick={() => void handleEnRoute()}
-            >
-              Tôi đang đến
-            </Button>
+            <div className={styles.actionToolsRow} style={{ width: '100%' }}>
+              {canShowProviderDirections(booking.status) && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  leftIcon={<Navigation size={16} />}
+                  onClick={handleOpenDirections}
+                >
+                  Chỉ đường
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="lg"
+                fullWidth
+                loading={enRouteMutation.isPending}
+                leftIcon={<Navigation size={16} />}
+                onClick={() => void handleEnRoute()}
+              >
+                Tôi đang đến
+              </Button>
+            </div>
           </>
         )}
 
@@ -488,16 +514,29 @@ export function ProviderJobDetailPage() {
               onRetryLocation={() => void locationQuery.refetch()}
             />
 
-            <Button
-              type="button"
-              size="lg"
-              fullWidth
-              loading={arrivedMutation.isPending}
-              leftIcon={<MapPin size={16} />}
-              onClick={() => void handleArrived()}
-            >
-              Đã đến nơi
-            </Button>
+            <div className={styles.actionToolsRow} style={{ width: '100%' }}>
+              {canShowProviderDirections(booking.status) && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  leftIcon={<Navigation size={16} />}
+                  onClick={handleOpenDirections}
+                >
+                  Chỉ đường
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="lg"
+                fullWidth
+                loading={arrivedMutation.isPending}
+                leftIcon={<MapPin size={16} />}
+                onClick={() => void handleArrived()}
+              >
+                Đã đến nơi
+              </Button>
+            </div>
           </>
         )}
 

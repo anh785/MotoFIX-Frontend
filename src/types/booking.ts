@@ -43,6 +43,7 @@ export interface ActiveBooking {
   lastSearchAt: string | null;
   nextSearchAvailableAt: string | null;
   canSearchAgain: boolean | null;
+  currentRoundCandidatesCount?: number | null;
 }
 
 export interface CreateBookingPayload {
@@ -91,6 +92,7 @@ export interface SearchRoundResponse {
   lastSearchAt: string | null;
   nextSearchAvailableAt: string | null;
   canSearchAgain: boolean;
+  currentRoundCandidatesCount?: number | null;
 }
 
 export type QuoteItemType = 'LABOR' | 'PART';

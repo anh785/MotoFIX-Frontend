@@ -1,3 +1,6 @@
+export type ChatMessageType = 'TEXT' | 'IMAGE' | 'VIDEO';
+export type ChatMediaType = 'IMAGE' | 'VIDEO';
+
 export interface ChatMessageResponse {
   id: string;
   bookingId: string;
@@ -5,7 +8,42 @@ export interface ChatMessageResponse {
   senderName: string;
   senderRole: string;
   message: string;
+  messageType?: ChatMessageType;
+  mediaType?: ChatMediaType | null;
+  mediaUrl?: string | null;
+  mediaMimeType?: string | null;
+  mediaSizeBytes?: number | null;
   createdAt: string;
+}
+
+export interface ChatContactResponse {
+  bookingId: string;
+  counterpartName: string;
+  counterpartPhone: string | null;
+  counterpartRole: string;
+  canCall: boolean;
+}
+
+export interface UploadChatMediaResponse {
+  mediaPath: string;
+  mediaType: ChatMediaType;
+  mimeType: string;
+  fileSizeBytes: number;
+}
+
+export interface ChatMediaUrlResponse {
+  messageId: string;
+  mediaType: ChatMediaType;
+  url: string;
+  expiresInSeconds: number;
+}
+
+export interface SendChatMessagePayload {
+  message?: string;
+  mediaPath?: string;
+  mediaType?: ChatMediaType;
+  mediaMimeType?: string;
+  mediaSizeBytes?: number;
 }
 
 export interface ChatPageMeta {

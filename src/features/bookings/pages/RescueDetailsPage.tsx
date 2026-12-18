@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ImagePlus, MapPin, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { AlertCircle, ImagePlus, MapPin, RefreshCw, Send, Share2, Trash2 } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
@@ -11,6 +11,7 @@ import { Button, Card, Input, Select } from '@/components/ui';
 import { getActiveBookingApi } from '@/features/bookings/api/bookingApi';
 import { useActiveBooking } from '@/features/bookings/hooks/useActiveBooking';
 import { useCreateBookingMutation } from '@/features/bookings/hooks/useBookingFlow';
+import { shareRescueLocation } from '@/features/bookings/utils/navigationLinks';
 import {
   confirmedLocationSchema,
   rescueDetailsSchema,
@@ -377,9 +378,23 @@ export function RescueDetailsPage() {
             <span className={styles.chipLabel}>Vị trí cứu hộ đã xác nhận</span>
             <strong className={styles.chipAddress}>{confirmedLocation.address}</strong>
           </div>
-          <Link to="/customer/rescue" className={styles.changeLocationLink}>
-            Đổi vị trí
-          </Link>
+          <div className={styles.chipActions}>
+            <button
+              type="button"
+              className={styles.shareLocationBtn}
+              onClick={async () => {
+                const res = await shareRescueLocation(confirmedLocation);
+                if (res === 'copied') toast.success('Đã sao chép vị trí cứu hộ.');
+                else if (res === 'error') toast.error('Không thể chia sẻ vị trí lúc này.');
+              }}
+            >
+              <Share2 size={14} aria-hidden="true" />
+              <span>Chia sẻ</span>
+            </button>
+            <Link to="/customer/rescue" className={styles.changeLocationLink}>
+              Đổi vị trí
+            </Link>
+          </div>
         </div>
 
         <Card padding="lg">

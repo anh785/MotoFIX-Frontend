@@ -269,7 +269,29 @@ export function useTriggerSearchRoundMutation(bookingId: string) {
 
   return useMutation({
     mutationFn: (expectedRound?: number | null) => triggerSearchRoundApi(bookingId, expectedRound),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      const patch = (prev: ActiveBooking | null | undefined) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          searchRound: res.searchRound ?? res.round,
+          searchRadiusKm: res.searchRadiusKm ?? res.radiusKm,
+          totalProviders: res.totalProviders ?? prev.totalProviders,
+          lastSearchAt: res.lastSearchAt ?? prev.lastSearchAt,
+          nextSearchAvailableAt: res.nextSearchAvailableAt ?? prev.nextSearchAvailableAt,
+          canSearchAgain: res.canSearchAgain,
+          currentRoundCandidatesCount:
+            res.currentRoundCandidatesCount ?? res.candidatesCount ?? prev.currentRoundCandidatesCount,
+        };
+      };
+      queryClient.setQueryData<ActiveBooking | null>(
+        queryKeys.bookings.active(user?.id, activeRole),
+        patch,
+      );
+      queryClient.setQueryData<ActiveBooking | undefined>(
+        queryKeys.bookings.detail(user?.id, activeRole, bookingId),
+        (prev) => patch(prev) ?? prev,
+      );
       void queryClient.invalidateQueries({
         queryKey: queryKeys.bookings.detail(user?.id, activeRole, bookingId),
       });

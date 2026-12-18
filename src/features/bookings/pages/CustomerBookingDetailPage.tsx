@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, History, Info, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, History, Info, Share2, XCircle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { normalizeApiError } from '@/api/errorHandler';
 import { MotoFixMap } from '@/components/map/MotoFixMap';
 import { Button, ConfirmDialog, ErrorState, Modal, Skeleton } from '@/components/ui';
+import { shareRescueLocation } from '@/features/bookings/utils/navigationLinks';
 import { FlowChatWidget } from '@/features/chat/components/FlowChatWidget';
 import { usePublicProviderProfile } from '@/features/provider/hooks/useProviderData';
 import { formatVnd } from '@/features/provider/utils/offerFormat';
@@ -273,6 +274,28 @@ export function CustomerBookingDetailPage({
                 </Button>
                 <Button onClick={() => navigate('/customer/rescue')}>Tạo yêu cầu mới</Button>
               </div>
+            </div>
+          )}
+
+          {booking.status !== 'COMPLETED' && booking.status !== 'CANCELLED' && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Share2 size={14} />}
+                onClick={async () => {
+                  const res = await shareRescueLocation({
+                    address: booking.address,
+                    latitude: booking.latitude,
+                    longitude: booking.longitude,
+                  });
+                  if (res === 'copied') toast.success('Đã sao chép vị trí cứu hộ.');
+                  else if (res === 'error') toast.error('Không thể chia sẻ vị trí lúc này.');
+                }}
+              >
+                Chia sẻ vị trí
+              </Button>
             </div>
           )}
 
