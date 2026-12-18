@@ -2,6 +2,10 @@ import { httpClient } from '@/api/httpClient';
 import type {
   ChangePasswordRequest,
   ForgotPasswordRequest,
+  GoogleAuthRequest,
+  GoogleAuthResponse,
+  GoogleCompleteRegistrationRequest,
+  GoogleLinkAccountRequest,
   LoginRequest,
   LoginResponse,
   MessageResponse,
@@ -21,6 +25,25 @@ export async function registerApi(payload: RegisterRequest): Promise<RegisterRes
 
 export async function loginApi(payload: LoginRequest): Promise<LoginResponse> {
   const response = await httpClient.post<LoginResponse>('/auth/login', payload);
+  return response.data;
+}
+
+export async function googleAuthApi(payload: GoogleAuthRequest): Promise<GoogleAuthResponse> {
+  const response = await httpClient.post<GoogleAuthResponse>('/auth/google', payload);
+  return response.data;
+}
+
+export async function completeGoogleRegistrationApi(
+  payload: GoogleCompleteRegistrationRequest,
+): Promise<LoginResponse> {
+  const response = await httpClient.post<LoginResponse>('/auth/google/complete', payload);
+  return response.data;
+}
+
+export async function linkGoogleAccountApi(
+  payload: GoogleLinkAccountRequest,
+): Promise<LoginResponse> {
+  const response = await httpClient.post<LoginResponse>('/auth/google/link', payload);
   return response.data;
 }
 

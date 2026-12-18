@@ -24,6 +24,40 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+export type GoogleAuthStatus = 'AUTHENTICATED' | 'REGISTRATION_REQUIRED' | 'LINK_REQUIRED';
+
+export interface GoogleProfilePreview {
+  email: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+}
+
+export interface GoogleAuthRequest {
+  idToken: string;
+}
+
+export interface GoogleCompleteRegistrationRequest {
+  idToken: string;
+  fullName: string;
+  phone: string;
+  gender?: Gender | null;
+  avatarUrl?: string | null;
+}
+
+export interface GoogleLinkAccountRequest {
+  idToken: string;
+  password: string;
+}
+
+export interface GoogleAuthResponse {
+  status: GoogleAuthStatus;
+  accessToken?: string;
+  tokenType?: string;
+  user?: AuthUser;
+  googleProfile?: GoogleProfilePreview | null;
+  message?: string | null;
+}
+
 export interface RegisterRequest {
   fullName: string;
   email: string;

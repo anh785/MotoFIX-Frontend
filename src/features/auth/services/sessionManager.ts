@@ -10,13 +10,24 @@ import { wsClient } from '@/services/wsClient';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   ChangePasswordRequest,
+  GoogleAuthResponse,
+  GoogleCompleteRegistrationRequest,
+  GoogleLinkAccountRequest,
   LoginRequest,
   LoginResponse,
   SwitchableRole,
   SwitchRoleResponse,
 } from '@/types/auth';
 import { resolveActiveRole } from '@/utils/roles';
-import { changePasswordApi, loginApi, logoutApi, switchRoleApi } from '../api/authApi';
+import {
+  changePasswordApi,
+  completeGoogleRegistrationApi,
+  googleAuthApi,
+  linkGoogleAccountApi,
+  loginApi,
+  logoutApi,
+  switchRoleApi,
+} from '../api/authApi';
 import {
   broadcastSessionCleared,
   broadcastSessionUpdated,
@@ -212,6 +223,11 @@ export async function performLogin(payload: LoginRequest): Promise<LoginResponse
     password: payload.password,
   });
 
+  applyAuthenticatedSession(response);
+  return response;
+}
+
+function applyAuthenticatedSession(response: LoginResponse): void {
   clearPrivateQueryCache();
   providerLocationService.resetState();
   useRescueDraftStore.getState().clearDraft();
@@ -220,6 +236,37 @@ export async function performLogin(payload: LoginRequest): Promise<LoginResponse
   useAuthStore.getState().setSession(response.accessToken, response.user);
   wsClient.connect();
   broadcastSessionUpdated('LOGIN', response.accessToken, response.user);
+}
+
+export async function performGoogleLogin(idToken: string): Promise<GoogleAuthResponse> {
+  const response = await googleAuthApi({ idToken });
+  if (response.status === 'AUTHENTICATED' && response.accessToken && response.user) {
+    applyAuthenticatedSession({
+      accessToken: response.accessToken,
+      tokenType: response.tokenType ?? 'Bearer',
+      user: response.user,
+    });
+  }
+  return response;
+}
+
+export async function performGoogleCompleteRegistration(
+  payload: GoogleCompleteRegistrationRequest,
+): Promise<LoginResponse> {
+  const response = await completeGoogleRegistrationApi({
+    ...payload,
+    fullName: payload.fullName.trim(),
+    phone: payload.phone.trim(),
+  });
+  applyAuthenticatedSession(response);
+  return response;
+}
+
+export async function performGoogleLinkAccount(
+  payload: GoogleLinkAccountRequest,
+): Promise<LoginResponse> {
+  const response = await linkGoogleAccountApi(payload);
+  applyAuthenticatedSession(response);
   return response;
 }
 

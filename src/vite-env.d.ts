@@ -16,6 +16,7 @@ interface ImportMetaEnv {
   readonly VITE_GA_ENABLE_IN_DEV?: string;
   readonly VITE_GA_DEBUG?: string;
   readonly VITE_GA_ALLOWED_HOSTS?: string;
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
 }
 
 interface ImportMeta {
