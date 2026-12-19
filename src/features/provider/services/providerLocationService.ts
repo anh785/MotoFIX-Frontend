@@ -102,7 +102,7 @@ function normalizePosition(pos: GeolocationPosition): AcquiredGpsSample {
 
   const rawTs = Number.isFinite(pos.timestamp) && pos.timestamp > 0 ? pos.timestamp : Date.now();
   const ageMs = Date.now() - rawTs;
-  if (ageMs > GPS_MAX_AGE_MS - 5_000) {
+  if (ageMs > GPS_MAX_AGE_MS) {
     throw new ProviderGpsError(
       `Mẫu GPS nhận được từ trình duyệt đã cũ hơn ${GPS_MAX_AGE_MS / 1000} giây. Vui lòng thử lấy lại vị trí mới.`,
     );
@@ -224,7 +224,7 @@ class ProviderLocationCoordinator {
     return (
       state.lastSampleAtMs != null &&
       !state.serverStale &&
-      Date.now() - state.lastSampleAtMs < GPS_MAX_AGE_MS
+      Date.now() - state.lastSampleAtMs <= GPS_MAX_AGE_MS
     );
   }
 
@@ -285,13 +285,13 @@ class ProviderLocationCoordinator {
   private evaluateStale(sampleAtMs: number | null, serverStale: boolean): boolean {
     if (serverStale) return true;
     if (!sampleAtMs) return true;
-    return Date.now() - sampleAtMs >= GPS_MAX_AGE_MS;
+    return Date.now() - sampleAtMs > GPS_MAX_AGE_MS;
   }
 
   private refreshStaleBanner = () => {
     const cur = useProviderGpsStore.getState();
     if (!cur.tracking || !cur.lastSampleAtMs) return;
-    const staleNow = Date.now() - cur.lastSampleAtMs >= GPS_MAX_AGE_MS;
+    const staleNow = this.evaluateStale(cur.lastSampleAtMs, cur.serverStale);
     if (staleNow !== cur.isStale) {
       useProviderGpsStore.setState({
         isStale: staleNow,
@@ -439,7 +439,7 @@ class ProviderLocationCoordinator {
         const hasValid = this.hasValidConfirmedSample(curState);
         const staleNow =
           curState.lastSampleAtMs != null &&
-          (curState.serverStale || Date.now() - curState.lastSampleAtMs >= GPS_MAX_AGE_MS);
+          this.evaluateStale(curState.lastSampleAtMs, curState.serverStale);
 
         useProviderGpsStore.setState({
           syncing: false,

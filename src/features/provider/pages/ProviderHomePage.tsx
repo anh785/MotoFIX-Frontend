@@ -570,7 +570,7 @@ export function ProviderHomePage() {
               <div className={styles.conditionRow}>
                 <CheckCircle2 size={15} className={styles.asideIcon} aria-hidden="true" />
                 <span>
-                  GPS cập nhật định kỳ không quá 120 giây với sai số ≤ {GPS_MAX_ACCURACY_M} m.
+                  Vị trí GPS hợp lệ trong {GPS_MAX_AGE_MS / 60_000} phút với sai số ≤ {GPS_MAX_ACCURACY_M} m.
                 </span>
               </div>
             </div>
