@@ -135,5 +135,44 @@ export const queryKeys = {
       ['admin', 'pending-providers', userId ?? 'anonymous'] as const,
     pendingProviders: (userId: string | undefined, page: number, size: number) =>
       ['admin', 'pending-providers', userId ?? 'anonymous', page, size] as const,
+    dashboard: (userId: string | undefined, days: number) =>
+      ['admin', 'dashboard', userId ?? 'anonymous', days] as const,
+    bookingsRoot: (userId: string | undefined) =>
+      ['admin', 'bookings', userId ?? 'anonymous'] as const,
+    bookings: (
+      userId: string | undefined,
+      params: { q: string; status: string; from: string; to: string; page: number; size: number },
+    ) =>
+      [
+        'admin',
+        'bookings',
+        userId ?? 'anonymous',
+        params.q,
+        params.status,
+        params.from,
+        params.to,
+        params.page,
+        params.size,
+      ] as const,
+    bookingDetail: (userId: string | undefined, bookingId: string | undefined) =>
+      ['admin', 'booking-detail', userId ?? 'anonymous', bookingId ?? 'none'] as const,
+    usersRoot: (userId: string | undefined) =>
+      ['admin', 'users', userId ?? 'anonymous'] as const,
+    users: (
+      userId: string | undefined,
+      params: { q: string; role: string; status: string; page: number; size: number },
+    ) =>
+      [
+        'admin',
+        'users',
+        userId ?? 'anonymous',
+        params.q,
+        params.role,
+        params.status,
+        params.page,
+        params.size,
+      ] as const,
+    userDetail: (userId: string | undefined, targetUserId: string | undefined) =>
+      ['admin', 'user-detail', userId ?? 'anonymous', targetUserId ?? 'none'] as const,
   },
 } as const;

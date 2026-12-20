@@ -52,7 +52,7 @@ const PROVIDER_PAGE_TITLES: Record<string, string> = {
   '/provider/change-password': 'Đổi mật khẩu',
 };
 
-export function ProviderLayout() {
+function ProviderLayoutInner() {
   const isJobDetail = useMatch('/provider/bookings/:bookingId');
   const location = useLocation();
   const detailNavState = location.state as {
@@ -121,4 +121,8 @@ export function ProviderLayout() {
       footer={<SiteFooter />}
     />
   );
+}
+
+export function ProviderLayout() {
+  return <ProviderLayoutInner />;
 }

@@ -31,7 +31,7 @@ const CUSTOMER_PAGE_TITLES: Record<string, string> = {
   '/customer/change-password': 'Đổi mật khẩu',
 };
 
-export function CustomerLayout() {
+function CustomerLayoutInner() {
   useRealtimeNotifications();
 
   return (
@@ -44,4 +44,8 @@ export function CustomerLayout() {
       footer={<SiteFooter />}
     />
   );
+}
+
+export function CustomerLayout() {
+  return <CustomerLayoutInner />;
 }

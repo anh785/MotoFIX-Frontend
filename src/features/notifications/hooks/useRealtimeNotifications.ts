@@ -13,6 +13,10 @@ import {
 } from '@/features/chat/services/chatTabSync';
 import { mergeChatMessages } from '@/features/chat/utils/chatMessages';
 import { useProviderProfile } from '@/features/provider/hooks/useProviderData';
+import { getActiveVoiceCallApi } from '@/features/voice/api/voiceApi';
+import { useVoiceCall } from '@/features/voice/context/VoiceCallProvider';
+import { useVoiceCallStore } from '@/features/voice/stores/voiceCallStore';
+import type { VoiceCallResponse } from '@/types/voice';
 import { useWebSocketSubscription } from '@/hooks/useWebSocket';
 import { wsClient } from '@/services/wsClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -70,6 +74,7 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
 
   const { data: activeBooking } = useActiveBooking();
   const { data: providerProfile } = useProviderProfile(activeRole === 'PROVIDER');
+  const { handleIncomingEvent, handleCallAcceptedEvent, handleCallEndedEvent } = useVoiceCall();
 
   const targetBooking = options?.booking ?? activeBooking ?? null;
   const targetBookingId = targetBooking?.id ?? null;
@@ -189,6 +194,23 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
       }
 
       if (parsed?.bookingId && parsed.bookingId !== targetBookingId) return;
+
+      if (parsed?.eventType === 'VOICE_CALL_RINGING' && parsed.data) {
+        handleIncomingEvent(parsed.data as unknown as VoiceCallResponse);
+        return;
+      }
+      if (parsed?.eventType === 'VOICE_CALL_ACCEPTED' && parsed.data) {
+        handleCallAcceptedEvent(parsed.data as unknown as VoiceCallResponse);
+        return;
+      }
+      if (parsed?.eventType === 'VOICE_CALL_ENDED' && parsed.data) {
+        handleCallEndedEvent(parsed.data as unknown as VoiceCallResponse);
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.bookings.messages(userId, activeRole, targetBookingId),
+        });
+        return;
+      }
+
       if (parsed?.actorId && parsed.actorId === userId) return;
 
       const eventId =
@@ -383,7 +405,17 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
         }
       }
     },
-    [status, userId, activeRole, notifRole, targetBookingId, queryClient],
+    [
+      status,
+      userId,
+      activeRole,
+      notifRole,
+      targetBookingId,
+      queryClient,
+      handleIncomingEvent,
+      handleCallAcceptedEvent,
+      handleCallEndedEvent,
+    ],
   );
 
   const handleProviderOfferNotification = useCallback(
@@ -471,4 +503,48 @@ export function useRealtimeNotifications(options?: UseRealtimeNotificationsOptio
       });
     });
   }, [status, userId, activeRole, targetBookingId, chatSubscriptionAllowed, queryClient]);
+
+  // Hydrate any currently ringing/active voice call on mount or WS reconnect (even if chat is closed)
+  useEffect(() => {
+    if (
+      status !== 'authenticated' ||
+      !isParticipantRole ||
+      !targetBookingId ||
+      !isBookingNonTerminal ||
+      !chatSubscriptionAllowed
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const syncActiveCall = () => {
+      if (useVoiceCallStore.getState().activeCall) return;
+      getActiveVoiceCallApi(targetBookingId, controller.signal)
+        .then((active) => {
+          if (!cancelled && active && !useVoiceCallStore.getState().activeCall) {
+            handleIncomingEvent(active);
+          }
+        })
+        .catch(() => {
+          // Non-fatal: WS events still deliver incoming calls
+        });
+    };
+
+    syncActiveCall();
+    const unsubReconnect = wsClient.onReconnect(syncActiveCall);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      unsubReconnect();
+    };
+  }, [
+    status,
+    isParticipantRole,
+    targetBookingId,
+    isBookingNonTerminal,
+    chatSubscriptionAllowed,
+    handleIncomingEvent,
+  ]);
 }

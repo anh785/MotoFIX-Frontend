@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { PageLoading } from '@/components/ui';
+import { VoiceCallProvider } from '@/features/voice/context/VoiceCallProvider';
 import { useAuthStore } from '@/stores/authStore';
 
 export function ProtectedRoute() {
@@ -15,5 +16,9 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  return <Outlet />;
+  return (
+    <VoiceCallProvider>
+      <Outlet />
+    </VoiceCallProvider>
+  );
 }

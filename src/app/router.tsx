@@ -116,6 +116,16 @@ const AdminDashboardPage = lazy(() =>
     default: m.AdminDashboardPage,
   })),
 );
+const AdminBookingsPage = lazy(() =>
+  import('@/features/admin/pages/AdminBookingsPage').then((m) => ({
+    default: m.AdminBookingsPage,
+  })),
+);
+const AdminUsersPage = lazy(() =>
+  import('@/features/admin/pages/AdminUsersPage').then((m) => ({
+    default: m.AdminUsersPage,
+  })),
+);
 const AdminPendingProvidersPage = lazy(() =>
   import('@/features/admin/pages/AdminPendingProvidersPage').then((m) => ({
     default: m.AdminPendingProvidersPage,
@@ -208,6 +218,8 @@ export function AppRoutes() {
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboardPage />} />
               <Route path="providers" element={<AdminPendingProvidersPage />} />
+              <Route path="bookings" element={<AdminBookingsPage />} />
+              <Route path="users" element={<AdminUsersPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="change-password" element={<ChangePasswordPage />} />

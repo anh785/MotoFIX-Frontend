@@ -30,6 +30,7 @@ import {
   isBookingChatReadOnly,
 } from '@/features/bookings/utils/bookingRules';
 import { MediaLightbox } from '@/features/media/components/MediaLightbox';
+import { useVoiceCall } from '@/features/voice/context/VoiceCallProvider';
 import { useAuthStore } from '@/stores/authStore';
 import type { ActiveBooking } from '@/types/booking';
 import type { ChatMediaType, ChatMessageResponse } from '@/types/chat';
@@ -212,6 +213,7 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
   const isReadOnly = isBookingChatReadOnly(booking);
 
   const unreadCount = useChatStore((state) => state.unreadByBooking[booking.id] ?? 0);
+  const { voiceEnabled, isStarting: isStartingVoice, startCall } = useVoiceCall();
 
   useEffect(() => {
     ensureChatStoreTabSync();
@@ -563,16 +565,30 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
               </div>
             </div>
             <div className={styles.headerActions}>
+              {canSend && voiceEnabled && (
+                <button
+                  type="button"
+                  className={styles.callBtn}
+                  title={`Gọi thoại ${resolvedCounterpart}`}
+                  aria-label={`Gọi thoại ${resolvedCounterpart}`}
+                  data-testid="chat-voice-call-btn"
+                  disabled={isStartingVoice}
+                  onClick={() => void startCall(booking.id)}
+                >
+                  <Phone size={14} />
+                  <span>Gọi thoại</span>
+                </button>
+              )}
               {canSend &&
                 (canDial && dialPhone ? (
                   <a
                     href={`tel:${dialPhone}`}
                     className={styles.callBtn}
-                    title={`Gọi ${resolvedCounterpart}`}
-                    aria-label={`Gọi ${resolvedCounterpart}`}
+                    title={`Gọi SĐT ${resolvedCounterpart}`}
+                    aria-label={`Gọi SĐT ${resolvedCounterpart}`}
                   >
                     <Phone size={14} />
-                    <span>Gọi</span>
+                    <span>{voiceEnabled ? 'SĐT' : 'Gọi'}</span>
                   </a>
                 ) : (
                   <button
@@ -585,7 +601,7 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
                     }
                   >
                     <Phone size={14} />
-                    <span>Gọi</span>
+                    <span>{voiceEnabled ? 'SĐT' : 'Gọi'}</span>
                   </button>
                 ))}
               <button
@@ -684,12 +700,24 @@ export function FlowChatWidget({ booking, role, counterpartLabel }: FlowChatWidg
                           )}
                           <div className={cn(styles.bubbleRow, isMe && styles.bubbleRowMe)}>
                             <div className={cn(styles.bubble, isMe && styles.bubbleMe)}>
-                              <ChatMessageMedia
-                                bookingId={booking.id}
-                                msg={msg}
-                                onOpenImage={(url, label) => setLightboxItem({ url, label })}
-                              />
-                              {msg.message ? <span>{msg.message}</span> : null}
+                              {msg.messageType === 'CALL' ? (
+                                <span
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
+                                  data-testid="chat-call-log-bubble"
+                                >
+                                  <Phone size={14} />
+                                  {msg.message || 'Cuộc gọi thoại'}
+                                </span>
+                              ) : (
+                                <>
+                                  <ChatMessageMedia
+                                    bookingId={booking.id}
+                                    msg={msg}
+                                    onOpenImage={(url, label) => setLightboxItem({ url, label })}
+                                  />
+                                  {msg.message ? <span>{msg.message}</span> : null}
+                                </>
+                              )}
                             </div>
                             <span className={styles.bubbleMeta}>
                               {isMe ? 'Bạn' : msg.senderName} · {formatChatTime(msg.createdAt)}
