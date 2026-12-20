@@ -1,14 +1,7 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ApiError,
-  normalizeApiError,
-  notifyApiError,
-  resetErrorNotificationState,
-  SERVER_WAKING_UP_MESSAGE,
-  SERVER_WAKING_UP_TOAST_ID,
-} from '@/api/errorHandler';
+import { ApiError, normalizeApiError, notifyApiError } from '@/api/errorHandler';
 
 vi.mock('sonner', () => ({
   toast: {
@@ -36,7 +29,6 @@ function makeAxiosError(status: number, data: unknown, headers?: Record<string, 
 describe('errorHandler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetErrorNotificationState();
   });
 
   afterEach(() => {
@@ -84,61 +76,67 @@ describe('errorHandler', () => {
       makeAxiosError(500, { message: 'Internal server error: JDBC Connection failed' }),
     );
     expect(err500.status).toBe(500);
-    expect(err500.isServerWakingUp).toBe(false);
     expect(err500.message).toBe('Hệ thống đang gặp sự cố. Vui lòng thử lại sau.');
   });
 
-  it('classifies 502, 503, 504 as Render waking up errors', () => {
-    for (const status of [502, 503, 504]) {
-      const err = normalizeApiError(makeAxiosError(status, 'Bad Gateway'));
-      expect(err.status).toBe(status);
-      expect(err.isServerWakingUp).toBe(true);
-      expect(err.isNetworkError).toBe(false);
-      expect(err.message).toBe(SERVER_WAKING_UP_MESSAGE);
-    }
-  });
+    it('classifies 502, 503, 504 as temporary server unavailability without Render hibernation messaging', () => {
+      for (const status of [502, 503, 504]) {
+        const err = normalizeApiError(makeAxiosError(status, 'Bad Gateway'));
+        expect(err.status).toBe(status);
+        expect(err.isNetworkError).toBe(false);
+        expect(err.message).toBe('Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.');
+        expect(err.message).not.toMatch(/render|ngủ đông/i);
+      }
 
-  it('detects network error vs Render timeout (and distinguishes offline timeout)', () => {
-    const networkErr = new AxiosError('Network Error', 'ERR_NETWORK');
-    const normalizedNetwork = normalizeApiError(networkErr);
-    expect(normalizedNetwork.isNetworkError).toBe(true);
-    expect(normalizedNetwork.isServerWakingUp).toBe(false);
-    expect(normalizedNetwork.message).toBe(
-      'Mất kết nối tới máy chủ. Vui lòng kiểm tra đường truyền mạng.',
-    );
-
-    const timeoutErr = new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED');
-    const normalizedTimeout = normalizeApiError(timeoutErr);
-    expect(normalizedTimeout.isTimeout).toBe(true);
-    expect(normalizedTimeout.isServerWakingUp).toBe(true);
-    expect(normalizedTimeout.message).toBe(SERVER_WAKING_UP_MESSAGE);
-
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    const offlineTimeout = normalizeApiError(new AxiosError('timeout', 'ETIMEDOUT'));
-    expect(offlineTimeout.isNetworkError).toBe(true);
-    expect(offlineTimeout.isServerWakingUp).toBe(false);
-    expect(offlineTimeout.message).toBe(
-      'Mất kết nối tới máy chủ. Vui lòng kiểm tra đường truyền mạng.',
-    );
-  });
-
-  it('deduplicates error toasts via deterministic toast id and cooldown for Render waking up', () => {
-    const err = new ApiError({ status: 403, message: 'Không có quyền' });
-    notifyApiError(err);
-    expect(toast.error).toHaveBeenCalledWith('Không có quyền', {
-      id: 'api-err-403-Không có quyền',
+      const errWithSafeMsg = normalizeApiError(
+        makeAxiosError(503, { message: 'Dịch vụ gọi thoại chưa được cấu hình' }),
+      );
+      expect(errWithSafeMsg.status).toBe(503);
+      expect(errWithSafeMsg.message).toBe('Dịch vụ gọi thoại chưa được cấu hình');
     });
 
-    vi.clearAllMocks();
-    notifyApiError(new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED'));
-    notifyApiError(makeAxiosError(502, 'Bad Gateway'));
-    notifyApiError(makeAxiosError(503, 'Service Unavailable'));
-    notifyApiError(makeAxiosError(504, 'Gateway Timeout'));
+      it('detects network error vs timeout (and distinguishes offline timeout)', () => {
+        const networkErr = new AxiosError('Network Error', 'ERR_NETWORK');
+        const normalizedNetwork = normalizeApiError(networkErr);
+        expect(normalizedNetwork.isNetworkError).toBe(true);
+        expect(normalizedNetwork.isTimeout).toBe(false);
+        expect(normalizedNetwork.message).toBe(
+          'Mất kết nối tới máy chủ. Vui lòng kiểm tra đường truyền mạng.',
+        );
 
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith(SERVER_WAKING_UP_MESSAGE, {
-      id: SERVER_WAKING_UP_TOAST_ID,
-      duration: 8000,
-    });
-  });
-});
+        const timeoutErr = new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED');
+        const normalizedTimeout = normalizeApiError(timeoutErr);
+        expect(normalizedTimeout.isTimeout).toBe(true);
+        expect(normalizedTimeout.isNetworkError).toBe(false);
+        expect(normalizedTimeout.message).toBe(
+          'Yêu cầu quá thời gian chờ. Máy chủ không phản hồi kịp, vui lòng thử lại.',
+        );
+        expect(normalizedTimeout.message).not.toMatch(/render|ngủ đông/i);
+
+        vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+        const offlineTimeout = normalizeApiError(new AxiosError('timeout', 'ETIMEDOUT'));
+        expect(offlineTimeout.isNetworkError).toBe(true);
+        expect(offlineTimeout.isTimeout).toBe(false);
+        expect(offlineTimeout.message).toBe(
+          'Mất kết nối tới máy chủ. Vui lòng kiểm tra đường truyền mạng.',
+        );
+      });
+
+        it('deduplicates error toasts via deterministic toast id', () => {
+          const err = new ApiError({ status: 403, message: 'Không có quyền' });
+          notifyApiError(err);
+          expect(toast.error).toHaveBeenCalledWith('Không có quyền', {
+            id: 'api-err-403-Không có quyền',
+          });
+
+          vi.clearAllMocks();
+          notifyApiError(makeAxiosError(503, 'Service Unavailable'));
+          expect(toast.error).toHaveBeenCalledTimes(1);
+          expect(toast.error).toHaveBeenCalledWith(
+            'Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.',
+            {
+              id: 'api-err-503-Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.',
+            },
+          );
+        });
+      });
